@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>UniConnect — Kết nối Sinh viên Huế</title>
+  <title>HueUni — Đăng nhập & Đăng ký Nền tảng Gia sư tại Huế</title>
 
   <!-- Tải font chữ Plus Jakarta Sans & Inter hỗ trợ tiếng Việt sắc nét -->
   <link rel="preconnect" href="https://fonts.googleapis.com" />
@@ -33,7 +33,7 @@
 
   <!-- Tải thư viện Lucide Icons -->
   <script src="https://unpkg.com/lucide@latest"></script>
-  <link rel="stylesheet" href="css/design-system.css">
+  <link rel="stylesheet" href="../static/css/design-system.css">
 
   <style>
     /* =====================================================================
@@ -164,28 +164,25 @@
         </svg>
       </div>
 
-      <!-- Phần đầu: Logo UniConnect Huế -->
+      <!-- Phần đầu: Logo HueUni Gia sư Huế -->
       <div class="relative z-10 flex items-center justify-between gap-2">
-        <a href="#top" class="inline-flex items-center gap-3 group focus:outline-none">
+        <a href="index.html" class="inline-flex items-center gap-3 group focus:outline-none">
           <div class="w-11 h-11 rounded-2xl bg-white/15 backdrop-blur-md border border-white/25 flex items-center justify-center shadow-lg group-hover:scale-105 transition-transform">
-            <svg class="w-6 h-6 text-white" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
-              <path d="M22 10v6M2 10l10-5 10 5-10 5z" />
-              <path d="M6 12v5c3 3 9 3 12 0v-5" />
-            </svg>
+            <i data-lucide="graduation-cap" class="w-6 h-6 text-sky-300"></i>
           </div>
           <div>
             <span class="font-display font-extrabold text-xl sm:text-2xl tracking-tight text-white block leading-none">
-              Uni<span class="text-sky-300">Connect</span>
+              Hue<span class="text-sky-300">Uni</span>
             </span>
             <span class="text-[11px] font-semibold text-indigo-200 tracking-wider uppercase mt-1 block">
-              Kết nối Sinh viên Huế
+              Kết nối Gia sư tại Huế
             </span>
           </div>
         </a>
 
-        <span class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-medium bg-white/10 border border-white/15 text-sky-200 backdrop-blur-sm">
+        <span class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-medium bg-emerald-500/20 border border-emerald-400/30 text-emerald-300 backdrop-blur-sm">
           <span class="w-2 h-2 rounded-full bg-emerald-400 animate-pulse"></span>
-          Cổng Đại học Số
+          Đã xác thực thẻ SV
         </span>
       </div>
 
@@ -193,54 +190,54 @@
       <div class="relative z-10 my-8 lg:my-0">
         <div class="inline-flex items-center gap-2 px-3 py-1.5 rounded-full bg-violet-500/25 border border-violet-300/25 text-violet-100 text-xs font-medium mb-4">
           <i data-lucide="sparkles" class="w-3.5 h-3.5 text-amber-300"></i>
-          <span>Hệ sinh thái Học thuật & Cộng đồng Cố đô</span>
+          <span>Nền tảng Gia sư Số 1 tại Cố đô Huế</span>
         </div>
 
         <h1 class="font-display font-extrabold text-2xl sm:text-3xl xl:text-4xl leading-tight text-white tracking-tight">
-          Kết nối cộng đồng sinh viên Huế, <br class="hidden sm:inline" />
+          Kết nối Phụ huynh & <br class="hidden sm:inline" />
           <span class="text-transparent bg-clip-text bg-gradient-to-r from-sky-300 via-indigo-200 to-violet-200">
-            lan tỏa tri thức & khát vọng trẻ
+            Gia sư Sinh viên Huế xuất sắc
           </span>
         </h1>
 
         <p class="mt-3.5 text-sm sm:text-base text-indigo-100/85 leading-relaxed max-w-md">
-          Không gian số thống nhất giúp sinh viên và giảng viên các trường đại học tại Huế quản lý tiến độ học tập, gắn kết câu lạc bộ và chia sẻ nguồn học liệu chất lượng.
+          Giải pháp số hóa toàn diện ghép đôi gia sư theo bán kính gần (3–5 km), xác thực thẻ sinh viên nghiêm ngặt và theo dõi tiến độ qua sổ liên lạc điện tử.
         </p>
 
         <!-- 3 điểm nổi bật -->
         <div class="mt-7 space-y-3.5 hidden sm:block">
           <div class="flex items-start gap-3.5 p-3.5 rounded-2xl bg-white/5 border border-white/10 backdrop-blur-sm">
             <div class="w-10 h-10 rounded-xl bg-sky-400/20 border border-sky-300/25 flex items-center justify-center shrink-0 text-sky-300">
-              <i data-lucide="calendar-check-2" class="w-5 h-5"></i>
+              <i data-lucide="map-pin" class="w-5 h-5"></i>
             </div>
             <div>
-              <h3 class="font-semibold text-sm text-white">Quản lý học tập & lịch trình</h3>
+              <h3 class="font-semibold text-sm text-white">Ghép lớp theo bán kính 3–5 km</h3>
               <p class="text-xs text-indigo-200/80 mt-0.5 leading-relaxed">
-                Đồng bộ thời khóa biểu tín chỉ, theo dõi điểm rèn luyện, GPA và nhận nhắc lịch thi tức thì.
-              </p>
-            </div>
-          </div>
-
-          <div class="flex items-start gap-3.5 p-3.5 rounded-2xl bg-white/5 border border-white/10 backdrop-blur-sm">
-            <div class="w-10 h-10 rounded-xl bg-violet-400/20 border border-violet-300/25 flex items-center justify-center shrink-0 text-violet-200">
-              <i data-lucide="users" class="w-5 h-5"></i>
-            </div>
-            <div>
-              <h3 class="font-semibold text-sm text-white">Kết nối CLB & sự kiện</h3>
-              <p class="text-xs text-indigo-200/80 mt-0.5 leading-relaxed">
-                Gắn kết hơn 120+ câu lạc bộ học thuật, đội tình nguyện và chuỗi sự kiện sinh viên liên trường tại Huế.
+                Tối ưu quãng đường di chuyển cho gia sư và học viên tại TP. Huế.
               </p>
             </div>
           </div>
 
           <div class="flex items-start gap-3.5 p-3.5 rounded-2xl bg-white/5 border border-white/10 backdrop-blur-sm">
             <div class="w-10 h-10 rounded-xl bg-emerald-400/20 border border-emerald-300/25 flex items-center justify-center shrink-0 text-emerald-300">
-              <i data-lucide="folder-sync" class="w-5 h-5"></i>
+              <i data-lucide="shield-check" class="w-5 h-5"></i>
             </div>
             <div>
-              <h3 class="font-semibold text-sm text-white">Chia sẻ tài liệu & nhóm học tập</h3>
+              <h3 class="font-semibold text-sm text-white">Xác thực Thẻ sinh viên Đại học Huế</h3>
               <p class="text-xs text-indigo-200/80 mt-0.5 leading-relaxed">
-                Kho giáo trình, ngân hàng đề cương ôn tập chuẩn hóa và phòng thảo luận nhóm theo từng học phần.
+                Minh bạch hồ sơ từ ĐH Khoa học, ĐH Sư phạm, Y Dược, Ngoại ngữ, Kinh tế...
+              </p>
+            </div>
+          </div>
+
+          <div class="flex items-start gap-3.5 p-3.5 rounded-2xl bg-white/5 border border-white/10 backdrop-blur-sm">
+            <div class="w-10 h-10 rounded-xl bg-amber-400/20 border border-amber-300/25 flex items-center justify-center shrink-0 text-amber-300">
+              <i data-lucide="book-open-check" class="w-5 h-5"></i>
+            </div>
+            <div>
+              <h3 class="font-semibold text-sm text-white">Sổ liên lạc điện tử & Đánh giá</h3>
+              <p class="text-xs text-indigo-200/80 mt-0.5 leading-relaxed">
+                Cập nhật tiến độ sau mỗi buổi học và nhận nhận xét trực tiếp từ Phụ huynh.
               </p>
             </div>
           </div>
@@ -252,16 +249,16 @@
         <div class="p-4 sm:p-5 rounded-2xl bg-white/10 backdrop-blur-md border border-white/15 shadow-lg">
           <div class="grid grid-cols-3 divide-x divide-white/15 text-center">
             <div class="px-2">
-              <div class="font-display font-extrabold text-lg sm:text-2xl text-white">45.000+</div>
-              <div class="text-[11px] sm:text-xs text-indigo-200 mt-0.5">Sinh viên</div>
+              <div class="font-display font-extrabold text-lg sm:text-2xl text-white">1.200+</div>
+              <div class="text-[11px] sm:text-xs text-indigo-200 mt-0.5">Gia sư Sinh viên</div>
             </div>
             <div class="px-2">
-              <div class="font-display font-extrabold text-lg sm:text-2xl text-sky-300">120+</div>
-              <div class="text-[11px] sm:text-xs text-indigo-200 mt-0.5">CLB & Đội nhóm</div>
+              <div class="font-display font-extrabold text-lg sm:text-2xl text-sky-300">98%</div>
+              <div class="text-[11px] sm:text-xs text-indigo-200 mt-0.5">Phù hợp bán kính</div>
             </div>
             <div class="px-2">
-              <div class="font-display font-extrabold text-lg sm:text-2xl text-emerald-300">10+</div>
-              <div class="text-[11px] sm:text-xs text-indigo-200 mt-0.5">Trường & Khoa ĐHH</div>
+              <div class="font-display font-extrabold text-lg sm:text-2xl text-emerald-300">4.9 ★</div>
+              <div class="text-[11px] sm:text-xs text-indigo-200 mt-0.5">Đánh giá TB</div>
             </div>
           </div>
         </div>
@@ -329,15 +326,15 @@
               Chào mừng bạn trở lại!
             </h2>
             <p class="text-sm text-slate-500 mt-1">
-              Đăng nhập bằng Email sinh viên hoặc Mã số sinh viên để kết nối.
+              Đăng nhập tài khoản Phụ huynh, Gia sư hoặc Quản trị viên HueUni.
             </p>
           </div>
 
           <form id="login-form" novalidate class="space-y-4">
-            <!-- Email sinh viên / Mã sinh viên -->
+            <!-- Email / Tên đăng nhập / Mã SV -->
             <div>
               <label for="login-identifier" class="inline-block text-sm font-semibold text-slate-700 mb-1.5 is-clickable">
-                Email sinh viên / Mã sinh viên <span class="text-rose-500">*</span>
+                Tên đăng nhập / Email / Mã sinh viên <span class="text-rose-500">*</span>
               </label>
               <div class="relative">
                 <span class="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none text-slate-400">
@@ -348,7 +345,7 @@
                   id="login-identifier"
                   name="identifier"
                   autocomplete="username"
-                  placeholder="VD: 22T1020456 hoặc an.nguyen@husc.edu.vn"
+                  placeholder="VD: giasu_dung hoặc phuhuynh_lan"
                   class="w-full pl-10 pr-4 py-3 rounded-xl border border-slate-200 bg-slate-50/50 text-sm text-slate-900 placeholder:text-slate-400 focus:bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500/25 focus:border-indigo-600 transition-all"
                 />
               </div>
@@ -372,14 +369,6 @@
                   placeholder="Nhập mật khẩu của bạn"
                   class="w-full pl-10 pr-11 py-3 rounded-xl border border-slate-200 bg-slate-50/50 text-sm text-slate-900 placeholder:text-slate-400 focus:bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500/25 focus:border-indigo-600 transition-all"
                 />
-                <button
-                  type="button"
-                  data-toggle-password="login-password"
-                  aria-label="Hiện hoặc ẩn mật khẩu"
-                  class="absolute inset-y-0 right-0 pr-3.5 flex items-center text-slate-400 hover:text-slate-700 focus:outline-none"
-                >
-                  <i data-lucide="eye" class="w-4 h-4"></i>
-                </button>
               </div>
               <p id="error-login-password" class="hidden text-xs font-medium text-rose-600 mt-1.5 flex items-center gap-1"></p>
             </div>
@@ -413,7 +402,7 @@
               id="login-submit-btn"
               class="w-full py-3.5 px-5 rounded-xl bg-gradient-to-r from-blue-700 to-indigo-600 hover:from-blue-800 hover:to-indigo-700 text-white font-semibold text-sm shadow-glow hover:shadow-lg transform hover:-translate-y-0.5 active:translate-y-0 transition-all flex items-center justify-center gap-2 disabled:opacity-70 disabled:cursor-not-allowed"
             >
-              <span>Đăng nhập</span>
+              <span>Đăng nhập hệ thống</span>
               <i data-lucide="arrow-right" class="w-4 h-4"></i>
             </button>
           </form>

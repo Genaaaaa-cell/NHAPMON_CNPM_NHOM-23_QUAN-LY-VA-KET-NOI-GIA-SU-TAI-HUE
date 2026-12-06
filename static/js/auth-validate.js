@@ -1,118 +1,175 @@
 ﻿// ==========================================================================
-// SCRUM-35: JAVASCRIPT VALIDATE FORM ĐĂNG NHẬP & ĐĂNG KÝ PHÍA CLIENT
-// (Tương thích 100% với giao diện UniConnect Huế - web/index.html)
+// SCRUM-52: AUTH-VALIDATE.JS (REALTIME VALIDATION, TOGGLE PASS, TAB & ROLE)
 // ==========================================================================
-
 document.addEventListener('DOMContentLoaded', () => {
-    const forms = document.querySelectorAll('form');
+    const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
+    const PHONE_REGEX = /^(0|\+84)[3|5|7|8|9][0-9]{8}$/;
+    const USER_CODE_REGEX = /^[a-zA-Z0-9._-]{5,20}$/;
 
-    forms.forEach(form => {
-        // Dùng capture: true để kiểm tra dữ liệu TRƯỚC khi script gốc của trang chạy
-        form.addEventListener('submit', function (e) {
-            let isValid = true;
+    function showError(input, message) {
+        clearError(input);
+        if (!input) return;
+        input.style.borderColor = '#ef4444';
+        input.classList.add('is-invalid');
 
-            // 1. Dọn dẹp thông báo lỗi & viền đỏ cũ
-            form.querySelectorAll('.js-error-msg').forEach(el => el.remove());
-            form.querySelectorAll('input, select').forEach(el => {
-                el.style.borderColor = '';
+        const err = document.createElement('p');
+        err.className = 'js-error-msg';
+        err.style.color = '#ef4444';
+        err.style.fontSize = '0.78rem';
+        err.style.marginTop = '4px';
+        err.style.fontWeight = '500';
+        err.textContent = message;
+
+        const container = input.closest('.relative') || input.parentElement;
+        if (container) container.appendChild(err);
+    }
+
+    function clearError(input) {
+        if (!input) return;
+        input.style.borderColor = '';
+        input.classList.remove('is-invalid');
+        const container = input.closest('.relative') || input.parentElement;
+        if (container) {
+            container.querySelectorAll('.js-error-msg').forEach((el) => el.remove());
+        }
+    }
+
+    // 1. Nut an / hien mat khau (Tranh gan trung neu login.js da gan)
+    document.querySelectorAll('[data-toggle-password]').forEach((btn) => {
+        if (btn.dataset.authBound) return;
+        btn.dataset.authBound = 'true';
+        btn.addEventListener('click', () => {
+            const targetId = btn.getAttribute('data-toggle-password');
+            const input = document.getElementById(targetId);
+            if (!input) return;
+            input.type = input.type === 'password' ? 'text' : 'password';
+        });
+    });
+
+    // 2. Chuyen doi muot tab Dang nhap / Dang ky (ho tro data-auth-tab)
+    document.querySelectorAll('[data-auth-tab]').forEach((tabBtn) => {
+        tabBtn.addEventListener('click', () => {
+            const target = tabBtn.getAttribute('data-auth-tab');
+            document.querySelectorAll('[data-auth-panel]').forEach((panel) => {
+                panel.classList.toggle('hidden', panel.getAttribute('data-auth-panel') !== target);
             });
+        });
+    });
 
-            // 2. Kiểm tra các ô Input đang hiển thị
-            const inputs = form.querySelectorAll('input:not([type="hidden"]):not([type="checkbox"]):not([type="radio"])');
-            inputs.forEach(input => {
-                if (input.offsetParent === null) return; // Bỏ qua ô thuộc tab đang ẩn
+    // 3. Chon vai tro (Phu huynh / Gia su)
+    document.querySelectorAll('[data-select-role], .role-card[data-role]').forEach((card) => {
+        card.addEventListener('click', () => {
+            const roleVal = card.getAttribute('data-select-role') || card.getAttribute('data-role');
+            const roleInput = document.querySelector('input[name="role"], #reg-role');
+            if (roleInput && roleVal) roleInput.value = roleVal;
+        });
+    });
 
-                const val = input.value.trim();
-                const type = input.type;
-                const labelText = (input.closest('div')?.parentElement?.innerText || input.placeholder || input.id || '').toLowerCase();
-
-                // Kiểm tra rỗng
-                if (!val) {
-                    showError(input, 'Vui lòng nhập đầy đủ thông tin này.');
-                    isValid = false;
-                    return;
-                }
-
-                // Trường hợp ô "Email sinh viên / Mã sinh viên" (Form Đăng nhập)
-                if (labelText.includes('mã sinh viên') && labelText.includes('email')) {
-                    const isEmail = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(val);
-                    const isStudentId = /^[a-zA-Z0-9]{6,15}$/.test(val);
-                    if (!isEmail && !isStudentId) {
-                        showError(input, 'Vui lòng nhập đúng Email hoặc Mã sinh viên (6–15 ký tự).');
-                        isValid = false;
-                    }
-                    return;
-                }
-
-                // Trường hợp ô "Email" thuần túy (Form Đăng ký / Quên mật khẩu)
-                if (type === 'email' || (labelText.includes('email') && !labelText.includes('mã sinh viên'))) {
-                    const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-                    if (!emailRegex.test(val)) {
-                        showError(input, 'Email không đúng định dạng (vd: 22t1020456@husc.edu.vn).');
-                        isValid = false;
-                    }
-                }
-
-                // Kiểm tra độ dài Mật khẩu
-                if (type === 'password' && !labelText.includes('xác nhận') && !labelText.includes('nhập lại')) {
-                    if (val.length < 6) {
-                        showError(input, 'Mật khẩu phải có tối thiểu 6 ký tự.');
-                        isValid = false;
-                    }
-                }
+    // 4. Hien thi thong bao loi tra ve tu Server (data-server-errors JSON hoac ?error=...)
+    const serverErrorBox = document.querySelector('[data-server-errors]');
+    if (serverErrorBox) {
+        try {
+            const errors = JSON.parse(serverErrorBox.getAttribute('data-server-errors') || '{}');
+            Object.entries(errors).forEach(([fieldName, msg]) => {
+                const field = document.querySelector([name=""], #);
+                if (field && msg) showError(field, msg);
             });
+        } catch (_) {}
+    }
 
-            // 3. Kiểm tra Dropdown "Trường trực thuộc" (nếu đang hiển thị ở Form Đăng ký)
-            const selects = form.querySelectorAll('select');
-            selects.forEach(select => {
-                if (select.offsetParent === null) return;
-                if (!select.value || select.selectedIndex === 0) {
-                    showError(select, 'Vui lòng chọn Trường / Khoa trực thuộc.');
-                    isValid = false;
-                }
-            });
+    // 5. Kiem tra hop le tung truong (Realtime + Submit)
+    function validateField(input, form) {
+        if (!input || input.offsetParent === null) return true;
+        const val = input.value.trim();
+        const type = input.type;
+        const idName = ${input.id} .toLowerCase();
+        const label = (input.closest('div')?.parentElement?.innerText || input.placeholder || '').toLowerCase();
 
-            // 4. Kiểm tra khớp mật khẩu ở Form Đăng ký
-            const visiblePasswords = Array.from(form.querySelectorAll('input[type="password"]')).filter(el => el.offsetParent !== null);
-            if (visiblePasswords.length >= 2) {
-                if (visiblePasswords[0].value !== visiblePasswords[1].value) {
-                    showError(visiblePasswords[1], 'Mật khẩu xác nhận không trùng khớp.');
-                    isValid = false;
-                }
+        if (!val) {
+            showError(input, 'Vui long nhap day du thong tin nay.');
+            return false;
+        }
+
+        // Kiem tra So dien thoai
+        if (type === 'tel' || idName.includes('phone') || idName.includes('sdt')) {
+            if (!PHONE_REGEX.test(val.replace(/\s+/g, ''))) {
+                showError(input, 'So dien thoai khong hop le (VD: 0912345678).');
+                return false;
             }
+        }
 
-            // 5. Kiểm tra Checkbox "Đồng ý điều khoản" ở Form Đăng ký
-            const checkboxes = form.querySelectorAll('input[type="checkbox"]');
-            checkboxes.forEach(cb => {
-                if (cb.offsetParent === null) return;
-                const parentText = (cb.parentElement?.innerText || '').toLowerCase();
-                if (parentText.includes('điều khoản') && !cb.checked) {
-                    showError(cb, 'Bạn cần đồng ý với Điều khoản dịch vụ để đăng ký.');
+        // Kiem tra Email thuan tuy
+        if (type === 'email' || (idName.includes('email') && !idName.includes('identifier'))) {
+            if (!EMAIL_REGEX.test(val)) {
+                showError(input, 'Email khong dung dinh dang (VD: 22t1020456@husc.edu.vn).');
+                return false;
+            }
+        }
+
+        // Kiem tra o Dang nhap (Email / SDT / Ten dang nhap / Ma SV)
+        if (idName.includes('identifier')) {
+            const cleanVal = val.replace(/\s+/g, '');
+            if (!EMAIL_REGEX.test(val) && !PHONE_REGEX.test(cleanVal) && !USER_CODE_REGEX.test(val)) {
+                showError(input, 'Vui long nhap dung Email, SDT hoac Ma sinh vien.');
+                return false;
+            }
+        }
+
+        // Kiem tra Mat khau toi thieu 6 ky tu
+        if (type === 'password' && !idName.includes('confirm') && !label.includes('xác nhận')) {
+            if (val.length < 6) {
+                showError(input, 'Mat khau phai co toi thieu 6 ky tu.');
+                return false;
+            }
+        }
+
+        // Kiem tra Xac nhan mat khau
+        if (type === 'password' && (idName.includes('confirm') || label.includes('xác nhận'))) {
+            const passInputs = Array.from(form.querySelectorAll('input[type="password"]')).filter((el) => el.offsetParent !== null);
+            if (passInputs.length >= 2 && passInputs[0].value !== val) {
+                showError(input, 'Mat khau xac nhan khong trung khop.');
+                return false;
+            }
+        }
+
+        clearError(input);
+        return true;
+    }
+
+    document.querySelectorAll('form').forEach((form) => {
+        const inputs = form.querySelectorAll('input:not([type="hidden"]):not([type="checkbox"]):not([type="radio"]):not([type="file"])');
+
+        // Realtime validation ngay khi nguoi dung go
+        inputs.forEach((input) => {
+            input.addEventListener('input', () => validateField(input, form));
+            input.addEventListener('blur', () => validateField(input, form));
+        });
+
+        // Chan submit neu du lieu khong hop le
+        form.addEventListener('submit', (e) => {
+            let isValid = true;
+            inputs.forEach((input) => {
+                if (!validateField(input, form)) isValid = false;
+            });
+
+            form.querySelectorAll('select').forEach((sel) => {
+                if (sel.offsetParent !== null && (!sel.value || sel.selectedIndex === 0)) {
+                    showError(sel, 'Vui long chon Truong / Khoa truc thuoc.');
                     isValid = false;
                 }
             });
 
-            // 6. Nếu có bất kỳ lỗi nào -> Chặn đứng việc gửi form và không cho script khác chạy tiếp
+            form.querySelectorAll('input[type="checkbox"]').forEach((cb) => {
+                if (cb.offsetParent !== null && (cb.id === 'reg-terms' || (cb.parentElement?.innerText || '').toLowerCase().includes('điều khoản')) && !cb.checked) {
+                    showError(cb, 'Ban can dong y voi Dieu khoan dich vu de dang ky.');
+                    isValid = false;
+                }
+            });
+
             if (!isValid) {
                 e.preventDefault();
                 e.stopImmediatePropagation();
             }
-            // Nếu isValid === true: Cho phép script gốc của index.html chạy bình thường!
         }, true);
     });
-
-    function showError(element, message) {
-        element.style.borderColor = '#ef4444';
-        const errorSpan = document.createElement('p');
-        errorSpan.className = 'js-error-msg';
-        errorSpan.style.color = '#ef4444';
-        errorSpan.style.fontSize = '0.78rem';
-        errorSpan.style.marginTop = '4px';
-        errorSpan.style.fontWeight = '500';
-        errorSpan.textContent = message;
-
-        // Đặt thông báo lỗi ngay bên dưới khung input/select/checkbox
-        const container = element.closest('.relative') || element.parentElement;
-        container.appendChild(errorSpan);
-    }
 });

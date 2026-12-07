@@ -3,253 +3,502 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Layout Khung Chung — UniConnect Huế</title>
-  <link rel="stylesheet" href="css/design-system.css" />
+  <title>{% block title %}HueUni — Hệ thống Quản lý &amp; Kết nối Gia sư tại Huế{% endblock %}</title>
+
+  <!-- CSS Hệ thống thiết kế & Responsive dùng chung -->
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/design-system.css') }}" />
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/responsive.css') }}" />
+
   <style>
-    /* CSS Layout Khung Chung - Chạy độc lập không phụ thuộc mạng */
+    /* Khung Layout dùng chung — đồng bộ biến từ design-system.css */
+    .hidden { display: none !important; }
+
     body {
       display: flex;
       flex-direction: column;
       min-height: 100vh;
-      background-color: #f8fafc;
-      color: #0f172a;
-      font-family: 'Segoe UI', Roboto, Arial, sans-serif;
+      background-color: var(--bg-body, #f8fafc);
+      color: var(--text-main, #0f172a);
+      font-family: var(--font-family, 'Inter', 'Segoe UI', Roboto, sans-serif);
     }
 
-    /* 1. HEADER / NAVBAR */
+    /* 1. NAVBAR */
     .navbar {
-      background-color: #ffffff;
-      border-bottom: 1px solid #e2e8f0;
+      background-color: var(--bg-surface, #ffffff);
+      border-bottom: 1px solid var(--border-color, #e2e8f0);
       position: sticky;
       top: 0;
-      z-index: 30;
-      box-shadow: 0 1px 2px rgba(0,0,0,0.03);
+      z-index: 40;
+      box-shadow: 0 1px 3px rgba(15, 23, 42, 0.05);
     }
     .navbar-container {
-      max-width: 1200px;
+      max-width: 1240px;
       margin: 0 auto;
-      padding: 0 24px;
-      height: 64px;
+      padding: 0 1.25rem;
+      min-height: 68px;
       display: flex;
       align-items: center;
       justify-content: space-between;
+      gap: 1rem;
     }
     .brand {
-      display: flex;
+      display: inline-flex;
       align-items: center;
-      gap: 12px;
+      gap: 0.75rem;
       text-decoration: none;
-      font-weight: 800;
-      font-size: 1.2rem;
-      color: #0f172a;
+      color: var(--text-main, #0f172a);
+      flex-shrink: 0;
     }
     .brand-logo {
-      width: 36px;
-      height: 36px;
-      border-radius: 8px;
-      background: linear-gradient(135deg, #4f46e5, #1e40af);
-      color: #fff;
+      width: 40px;
+      height: 40px;
+      border-radius: var(--radius-md, 10px);
+      background: linear-gradient(135deg, var(--primary, #1e40af), #4f46e5);
+      color: #ffffff;
       display: flex;
       align-items: center;
       justify-content: center;
-      font-size: 1.1rem;
+      font-size: 1.2rem;
+      box-shadow: 0 2px 6px rgba(30, 64, 175, 0.25);
     }
-    .brand span { color: #4f46e5; }
+    .brand-text { display: flex; flex-direction: column; line-height: 1.15; }
+    .brand-title {
+      font-family: var(--font-display, 'Plus Jakarta Sans', sans-serif);
+      font-weight: 800;
+      font-size: 1.15rem;
+      letter-spacing: -0.02em;
+    }
+    .brand-title span { color: var(--primary, #1e40af); }
+    .brand-subtitle { font-size: 0.72rem; color: var(--text-muted, #64748b); font-weight: 500; }
 
-    .search-box {
+    .navbar-collapse {
       display: flex;
       align-items: center;
-      background-color: #f1f5f9;
-      border: 1px solid #e2e8f0;
-      border-radius: 8px;
-      padding: 6px 14px;
-      width: 340px;
-    }
-    .search-box input {
-      border: none;
-      background: transparent;
-      width: 100%;
-      font-size: 0.9rem;
-      outline: none;
-      margin-left: 8px;
-      color: #0f172a;
-    }
-
-    .user-area {
-      display: flex;
-      align-items: center;
-      gap: 16px;
-    }
-    .avatar {
-      width: 36px;
-      height: 36px;
-      border-radius: 50%;
-      background-color: #e0e7ff;
-      color: #4338ca;
-      font-weight: 700;
-      font-size: 0.85rem;
-      display: flex;
-      align-items: center;
-      justify-content: center;
-    }
-
-    /* 2. KHUNG CHÍNH (SIDEBAR + MAIN CONTENT) */
-    .main-wrapper {
+      justify-content: space-between;
       flex: 1;
-      max-width: 1200px;
-      width: 100%;
-      margin: 24px auto;
-      padding: 0 24px;
-      display: flex;
-      gap: 24px;
-      align-items: flex-start;
+      gap: 1rem;
     }
 
-    .sidebar {
-      width: 250px;
-      background: #ffffff;
-      border: 1px solid #e2e8f0;
-      border-radius: 12px;
-      padding: 12px;
-      flex-shrink: 0;
-      box-shadow: 0 1px 3px rgba(0,0,0,0.04);
-    }
-    .nav-item {
-      display: flex;
+    .navbar-menu { display: flex; align-items: center; gap: 0.35rem; flex-wrap: wrap; }
+    .nav-link {
+      display: inline-flex;
       align-items: center;
-      gap: 10px;
-      padding: 10px 14px;
-      border-radius: 8px;
+      gap: 0.4rem;
+      padding: 0.5rem 0.85rem;
+      border-radius: var(--radius-sm, 6px);
       text-decoration: none;
       color: #475569;
-      font-size: 0.95rem;
+      font-size: 0.9rem;
       font-weight: 500;
-      margin-bottom: 4px;
-      transition: all 0.2s;
+      transition: all 0.2s ease;
+      white-space: nowrap;
     }
-    .nav-item:hover {
-      background-color: #f1f5f9;
-      color: #0f172a;
-    }
-    .nav-item.active {
-      background-color: #eef2ff;
-      color: #4338ca;
+    .nav-link:hover { background-color: #f1f5f9; color: var(--primary, #1e40af); }
+    .nav-link.active { background-color: #eff6ff; color: var(--primary, #1e40af); font-weight: 600; }
+    .nav-link-cta { background-color: #ecfdf5; color: #047857; font-weight: 600; border: 1px solid #a7f3d0; }
+    .nav-link-cta:hover { background-color: #d1fae5; color: #065f46; }
+    .nav-link-admin { background-color: #fef3c7; color: #92400e; font-weight: 600; border: 1px solid #fde68a; }
+    .nav-link-admin:hover { background-color: #fde68a; color: #78350f; }
+
+    .navbar-actions { display: flex; align-items: center; gap: 0.65rem; flex-shrink: 0; }
+    .nav-auth-btn { padding: 0.48rem 1rem; font-size: 0.85rem; }
+
+    .user-menu-wrapper { position: relative; }
+    .user-menu-btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.6rem;
+      padding: 0.35rem 0.75rem 0.35rem 0.4rem;
+      background-color: #f8fafc;
+      border: 1px solid var(--border-color, #e2e8f0);
+      border-radius: 9999px;
+      cursor: pointer;
+      color: var(--text-main, #0f172a);
+      font-family: inherit;
+      font-size: 0.875rem;
       font-weight: 600;
+      transition: all 0.2s ease;
     }
-    .nav-divider {
-      height: 1px;
-      background-color: #e2e8f0;
-      margin: 12px 0;
+    .user-menu-btn:hover { background-color: #f1f5f9; border-color: #cbd5e1; }
+    .user-avatar {
+      width: 32px;
+      height: 32px;
+      border-radius: 50%;
+      background: linear-gradient(135deg, var(--primary, #1e40af), var(--secondary, #0d9488));
+      color: #ffffff;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 0.8rem;
+      font-weight: 700;
+      text-transform: uppercase;
+      flex-shrink: 0;
     }
-    .nav-item.logout {
-      color: #e11d48;
+    .user-meta {
+      display: flex;
+      flex-direction: column;
+      align-items: flex-start;
+      line-height: 1.15;
     }
-    .nav-item.logout:hover {
-      background-color: #fff1f2;
+    .user-name { font-size: 0.85rem; font-weight: 600; color: var(--text-main, #0f172a); }
+    .user-role-label { font-size: 0.7rem; font-weight: 600; color: var(--primary, #1e40af); }
+
+    .user-menu-dropdown {
+      position: absolute;
+      right: 0;
+      top: calc(100% + 0.5rem);
+      min-width: 220px;
+      background-color: var(--bg-surface, #ffffff);
+      border: 1px solid var(--border-color, #e2e8f0);
+      border-radius: var(--radius-md, 10px);
+      box-shadow: 0 10px 25px -5px rgba(15, 23, 42, 0.12);
+      padding: 0.5rem;
+      z-index: 50;
+    }
+    .dropdown-header {
+      padding: 0.5rem 0.75rem;
+      border-bottom: 1px solid var(--border-color, #e2e8f0);
+      margin-bottom: 0.35rem;
+    }
+    .dropdown-header-name { font-size: 0.875rem; font-weight: 700; color: var(--text-main, #0f172a); }
+    .dropdown-header-role { font-size: 0.75rem; color: var(--text-muted, #64748b); }
+    .dropdown-item {
+      display: flex;
+      align-items: center;
+      gap: 0.5rem;
+      padding: 0.55rem 0.75rem;
+      border-radius: var(--radius-sm, 6px);
+      text-decoration: none;
+      color: #334155;
+      font-size: 0.875rem;
+      font-weight: 500;
+      transition: background-color 0.15s ease, color 0.15s ease;
+    }
+    .dropdown-item:hover { background-color: #f1f5f9; color: var(--primary, #1e40af); }
+    .dropdown-divider { height: 1px; background-color: var(--border-color, #e2e8f0); margin: 0.35rem 0; }
+    .dropdown-item.logout { color: #dc2626; }
+    .dropdown-item.logout:hover { background-color: #fef2f2; color: #b91c1c; }
+
+    /* 2. MAIN CONTENT & FLASH ALERTS */
+    .main-container {
+      flex: 1;
+      max-width: 1240px;
+      width: 100%;
+      margin: 1.5rem auto 2.5rem;
+      padding: 0 1.25rem;
     }
 
-    .content-area {
-      flex: 1;
-      background: #ffffff;
-      border: 1px solid #e2e8f0;
-      border-radius: 12px;
-      padding: 28px;
-      min-height: 420px;
-      box-shadow: 0 1px 3px rgba(0,0,0,0.04);
+    .flash-container {
+      display: flex;
+      flex-direction: column;
+      gap: 0.5rem;
+      margin-bottom: 1.25rem;
     }
-    .content-area h1 {
-      font-size: 1.4rem;
-      font-weight: 700;
-      margin-bottom: 8px;
-      color: #0f172a;
+    .flash-container .alert { margin-bottom: 0; }
+    .alert-body {
+      display: flex;
+      align-items: center;
+      gap: 0.6rem;
     }
-    .content-area p {
-      color: #64748b;
-      font-size: 0.95rem;
+    .alert-close {
+      background: transparent;
+      border: none;
+      color: inherit;
+      font-size: 1.2rem;
+      line-height: 1;
+      cursor: pointer;
+      opacity: 0.7;
+      padding: 0 0.25rem;
     }
+    .alert-close:hover { opacity: 1; }
 
     /* 3. FOOTER */
     .footer {
-      background-color: #ffffff;
-      border-top: 1px solid #e2e8f0;
+      background-color: var(--bg-surface, #ffffff);
+      border-top: 1px solid var(--border-color, #e2e8f0);
       margin-top: auto;
     }
     .footer-container {
-      max-width: 1200px;
+      max-width: 1240px;
       margin: 0 auto;
-      padding: 20px 24px;
+      padding: 2.25rem 1.25rem 1.5rem;
+    }
+    .footer-grid {
+      display: grid;
+      grid-template-columns: 2fr 1fr 1.2fr;
+      gap: 2rem;
+      padding-bottom: 1.5rem;
+      border-bottom: 1px solid var(--border-color, #e2e8f0);
+    }
+    .footer-title {
+      font-family: var(--font-display, 'Plus Jakarta Sans', sans-serif);
+      font-size: 0.95rem;
+      font-weight: 700;
+      color: var(--text-main, #0f172a);
+      margin: 0 0 0.75rem;
+    }
+    .footer-desc {
+      font-size: 0.875rem;
+      color: var(--text-muted, #64748b);
+      margin: 0.5rem 0 0;
+      line-height: 1.6;
+      max-width: 420px;
+    }
+    .footer-list {
+      list-style: none;
+      padding: 0;
+      margin: 0;
+      display: flex;
+      flex-direction: column;
+      gap: 0.45rem;
+      font-size: 0.875rem;
+      color: var(--text-muted, #64748b);
+    }
+    .footer-list a {
+      color: var(--text-muted, #64748b);
+      text-decoration: none;
+      transition: color 0.15s ease;
+    }
+    .footer-list a:hover { color: var(--primary, #1e40af); }
+
+    .footer-bottom {
+      padding-top: 1.25rem;
       display: flex;
       justify-content: space-between;
       align-items: center;
-      font-size: 0.875rem;
-      color: #64748b;
+      gap: 1rem;
+      font-size: 0.84rem;
+      color: var(--text-muted, #64748b);
     }
     .footer-links {
       display: flex;
-      gap: 20px;
+      gap: 1.25rem;
     }
     .footer-links a {
-      color: #64748b;
+      color: var(--text-muted, #64748b);
       text-decoration: none;
     }
     .footer-links a:hover {
-      color: #4f46e5;
+      color: var(--primary, #1e40af);
     }
   </style>
+
+  {% block extra_css %}{% endblock %}
 </head>
 <body>
 
-  <!-- HEADER / NAVBAR -->
+  {% set user_role = (session.get('role') or '') | string | trim | upper %}
+  {% set is_parent = user_role in ['PARENTS', 'PARENT'] %}
+  {% set is_tutor = user_role == 'TUTOR' %}
+  {% set is_admin = user_role == 'ADMIN' %}
+  {% set is_authenticated = is_parent or is_tutor or is_admin %}
+  {% set display_name = session.get('full_name') or session.get('username') or 'Người dùng' %}
+
+  <!-- 1. THANH ĐIỀU HƯỚNG (NAVBAR ĐỘNG THEO VAI TRÒ) -->
   <header class="navbar">
     <div class="navbar-container">
-      <a href="#" class="brand">
-        <div class="brand-logo">🎓</div>
-        <div>UniConnect <span>Huế</span></div>
+      <a href="/" class="brand">
+        <div class="brand-logo" aria-hidden="true">🎓</div>
+        <div class="brand-text">
+          <span class="brand-title">Hue<span>Uni</span></span>
+          <span class="brand-subtitle">Kết nối Gia sư tại Huế</span>
+        </div>
       </a>
 
-      <div class="search-box">
-        <span>🔍</span>
-        <input type="text" placeholder="Tìm kiếm môn học, tài liệu, gia sư..." />
-      </div>
+      <button
+        type="button"
+        id="mobile-menu-toggle"
+        class="mobile-menu-toggle"
+        data-mobile-menu-toggle
+        aria-controls="navbar-collapse"
+        aria-expanded="false"
+        aria-label="Mở menu điều hướng"
+      >
+        ☰
+      </button>
 
-      <div class="user-area">
-        <span style="cursor:pointer; font-size:1.1rem;">🔔</span>
-        <div class="avatar">MH</div>
-        <span style="font-size:0.9rem; font-weight:600;">Sinh viên Huế</span>
+      <div id="navbar-collapse" class="navbar-collapse" data-navbar-collapse>
+        <nav class="navbar-menu" aria-label="Điều hướng chính">
+          <!-- Menu chung cho Khách vãng lai & Tất cả vai trò -->
+          <a href="/" class="nav-link {% if request.path == '/' %}active{% endif %}">
+            🏠 Trang chủ
+          </a>
+          <a href="/tutors" class="nav-link {% if request.path.startswith('/tutors') %}active{% endif %}">
+            🔍 Tìm gia sư
+          </a>
+          <a href="/classes" class="nav-link {% if request.path.startswith('/classes') %}active{% endif %}">
+            📚 Lớp cần gia sư
+          </a>
+
+          <!-- Menu riêng cho Phụ huynh -->
+          {% if is_parent %}
+            <a href="/parent/post-class" class="nav-link nav-link-cta {% if request.path == '/parent/post-class' %}active{% endif %}">
+              ➕ Đăng tin tìm gia sư
+            </a>
+            <a href="/parent/my-classes" class="nav-link {% if request.path.startswith('/parent/my-classes') %}active{% endif %}">
+              📋 Quản lý lớp của tôi
+            </a>
+          {% endif %}
+
+          <!-- Menu riêng cho Gia sư -->
+          {% if is_tutor %}
+            <a href="/tutor/profile" class="nav-link {% if request.path.startswith('/tutor/profile') %}active{% endif %}">
+              🪪 Hồ sơ gia sư
+            </a>
+            <a href="/tutor/applications" class="nav-link {% if request.path.startswith('/tutor/applications') %}active{% endif %}">
+              📝 Lớp đã ứng tuyển
+            </a>
+          {% endif %}
+
+          <!-- Menu riêng cho Quản trị viên (Admin) -->
+          {% if is_admin %}
+            <a href="/admin" class="nav-link nav-link-admin {% if request.path.startswith('/admin') %}active{% endif %}">
+              🛡️ Trang Quản trị
+            </a>
+          {% endif %}
+        </nav>
+
+        <div class="navbar-actions">
+          {% if is_authenticated %}
+            {% if is_parent %}
+              {% set role_label = 'Phụ huynh' %}
+            {% elif is_tutor %}
+              {% set role_label = 'Gia sư Sinh viên' %}
+            {% else %}
+              {% set role_label = 'Quản trị viên' %}
+            {% endif %}
+
+            <div class="user-menu-wrapper">
+              <button
+                type="button"
+                id="user-menu-btn"
+                class="user-menu-btn"
+                data-user-menu-toggle="#user-menu-dropdown"
+                aria-haspopup="true"
+                aria-expanded="false"
+              >
+                <span class="user-avatar">{{ display_name[:1] | upper }}</span>
+                <span class="user-meta">
+                  <span class="user-name">{{ display_name }}</span>
+                  <span class="user-role-label">{{ role_label }}</span>
+                </span>
+                <span aria-hidden="true">▾</span>
+              </button>
+
+              <div id="user-menu-dropdown" class="user-menu-dropdown hidden" data-user-menu role="menu">
+                <div class="dropdown-header">
+                  <div class="dropdown-header-name">{{ display_name }}</div>
+                  <div class="dropdown-header-role">{{ role_label }}</div>
+                </div>
+                {% if is_parent %}
+                  <a href="/parent/post-class" class="dropdown-item" role="menuitem">➕ Đăng tin tìm gia sư</a>
+                  <a href="/parent/my-classes" class="dropdown-item" role="menuitem">📋 Quản lý lớp của tôi</a>
+                {% elif is_tutor %}
+                  <a href="/tutor/profile" class="dropdown-item" role="menuitem">🪪 Hồ sơ gia sư</a>
+                  <a href="/tutor/applications" class="dropdown-item" role="menuitem">📝 Lớp đã ứng tuyển</a>
+                {% elif is_admin %}
+                  <a href="/admin" class="dropdown-item" role="menuitem">🛡️ Trang Quản trị</a>
+                {% endif %}
+                <div class="dropdown-divider"></div>
+                <a href="/logout" class="dropdown-item logout" role="menuitem">🚪 Đăng xuất</a>
+              </div>
+            </div>
+          {% else %}
+            <!-- Khách vãng lai: Đăng nhập / Đăng ký -->
+            <a href="/login" class="btn btn-outline nav-auth-btn">Đăng nhập</a>
+            <a href="/register" class="btn btn-primary nav-auth-btn">Đăng ký</a>
+          {% endif %}
+        </div>
       </div>
     </div>
   </header>
 
-  <!-- MAIN WRAPPER (SIDEBAR + CONTENT) -->
-  <div class="main-wrapper">
-    <!-- SIDEBAR -->
-    <aside class="sidebar">
-      <a href="#" class="nav-item active">📊 Trang chủ</a>
-      <a href="#" class="nav-item">📚 Học tập & Tài liệu</a>
-      <a href="#" class="nav-item">🤝 Kết nối Gia sư</a>
-      <a href="#" class="nav-item">💬 Liên hệ & Hỗ trợ</a>
-      <div class="nav-divider"></div>
-      <a href="index.html" class="nav-item logout">🚪 Đăng xuất</a>
-    </aside>
+  <!-- 2. KHUNG NỘI DUNG CHÍNH & THÔNG BÁO FLASK FLASH -->
+  <main class="main-container">
+    {% with messages = get_flashed_messages(with_categories=true) %}
+      {% if messages %}
+        <div class="flash-container" aria-live="polite">
+          {% for category, message in messages %}
+            {% set cat = (category or 'info') | string | lower %}
+            {% if cat in ['danger', 'error', 'fail'] %}
+              {% set alert_class = 'alert-danger' %}
+              {% set alert_icon = '⚠️' %}
+            {% elif cat == 'success' %}
+              {% set alert_class = 'alert-success' %}
+              {% set alert_icon = '✅' %}
+            {% elif cat == 'warning' %}
+              {% set alert_class = 'alert-warning' %}
+              {% set alert_icon = '⚡' %}
+            {% else %}
+              {% set alert_class = 'alert-info' %}
+              {% set alert_icon = 'ℹ️' %}
+            {% endif %}
+            <div class="alert {{ alert_class }}" role="alert" data-flash-alert>
+              <div class="alert-body">
+                <span aria-hidden="true">{{ alert_icon }}</span>
+                <span>{{ message }}</span>
+              </div>
+              <button type="button" class="alert-close" onclick="this.parentElement.remove()" aria-label="Đóng thông báo">&times;</button>
+            </div>
+          {% endfor %}
+        </div>
+      {% endif %}
+    {% endwith %}
 
-    <!-- CONTENT -->
-    <main class="content-area">
-      <h1>Khung Nội Dung Chính (Main Content Area)</h1>
-      <p>Giao diện Layout khung chung (Header/Navbar, Sidebar, Footer) đã sẵn sàng tích hợp các trang chức năng của hệ thống UniConnect Huế.</p>
-    </main>
-  </div>
+    {% block content %}{% endblock %}
+  </main>
 
-  <!-- FOOTER -->
+  <!-- 3. FOOTER THÔNG TIN HỆ THỐNG KẾT NỐI GIA SƯ TẠI HUẾ -->
   <footer class="footer">
     <div class="footer-container">
-      <div>© 2026 <strong>UniConnect Huế</strong> — Nhóm 23 (Nhập môn Công nghệ Phần mềm).</div>
-      <div class="footer-links">
-        <a href="#">Giới thiệu</a>
-        <a href="#">Điều khoản</a>
-        <a href="#">Liên hệ</a>
+      <div class="footer-grid">
+        <div>
+          <div class="brand">
+            <div class="brand-logo" aria-hidden="true">🎓</div>
+            <div class="brand-text">
+              <span class="brand-title">Hue<span>Uni</span></span>
+              <span class="brand-subtitle">Nền tảng Quản lý &amp; Kết nối Gia sư tại Huế</span>
+            </div>
+          </div>
+          <p class="footer-desc">
+            Giải pháp kết nối phụ huynh với gia sư sinh viên Đại học Huế (ĐH Sư phạm, ĐH Khoa học, ĐH Y Dược, ĐH Ngoại ngữ, ĐH Kinh tế) theo bán kính 3–5 km, xác thực thẻ sinh viên minh bạch và theo dõi tiến độ qua sổ liên lạc điện tử.
+          </p>
+        </div>
+
+        <div>
+          <h3 class="footer-title">Khám phá nhanh</h3>
+          <ul class="footer-list">
+            <li><a href="/">Trang chủ HueUni</a></li>
+            <li><a href="/tutors">Tìm gia sư theo môn &amp; khu vực</a></li>
+            <li><a href="/classes">Danh sách lớp cần gia sư</a></li>
+            <li><a href="/contact">Liên hệ &amp; Gửi phản hồi</a></li>
+          </ul>
+        </div>
+
+        <div>
+          <h3 class="footer-title">Thông tin hệ thống tại Huế</h3>
+          <ul class="footer-list">
+            <li>📍 Địa bàn: Thành phố Huế, Thừa Thiên Huế</li>
+            <li>🏫 Đối tác: Cộng đồng Sinh viên Đại học Huế</li>
+            <li>📧 Hỗ trợ: hotro@hueuni-tutor.vn</li>
+            <li>📞 Hotline: 0234 3888 999 (8:00 – 21:00)</li>
+          </ul>
+        </div>
+      </div>
+
+      <div class="footer-bottom">
+        <div>© 2026 <strong>HueUni</strong> — Hệ thống Quản lý &amp; Kết nối Gia sư tại Huế (Nhóm 23 — Nhập môn CNPM).</div>
+        <div class="footer-links">
+          <a href="/about">Giới thiệu</a>
+          <a href="/terms">Điều khoản sử dụng</a>
+          <a href="/contact">Hỗ trợ</a>
+        </div>
       </div>
     </div>
   </footer>
 
+  <!-- JS Dùng chung -->
+  <script src="{{ url_for('static', filename='js/main.js') }}"></script>
+  {% block extra_js %}{% endblock %}
 </body>
 </html>

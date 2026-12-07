@@ -148,10 +148,10 @@ CONSTRAINT fk_review_tutor
 
 -- Thêm người dùng mẫu
 INSERT INTO Users (username, password_hash, full_name, email, phone, role, is_verified) VALUES
-('admin_hueuni', '8c6976e5b5410415bde908bd4dee15dfb167a9c873fc4bb8a81f6f2ab448a918', 'Quản trị viên HueUni', 'admin@hueuni.edu.vn', '0234 382 6868', 'ADMIN', TRUE),
-('phuhuynh_lan', '8c6976e5b5410415bde908bd4dee15dfb167a9c873fc4bb8a81f6f2ab448a918', 'Chị Nguyễn Thị Lan', 'lan.nguyen@gmail.com', '0912345678', 'PARENTS', TRUE),
+('admin_hueuni', '8c6976e5b5410415bde908bd4dee15dfb167a9c873fc4bb8a81f6f2ab448a918', 'Trương Quang Huy', 'admin@hueuni.edu.vn', '0234 382 6868', 'ADMIN', TRUE),
+('giasu_hiep', '8c6976e5b5410415bde908bd4dee15dfb167a9c873fc4bb8a81f6f2ab448a918', 'Mai Nguyễn Hào Hiệp', 'lan.nguyen@gmail.com', '0912345678', 'TUTOR', TRUE),
 ('giasu_dung', '8c6976e5b5410415bde908bd4dee15dfb167a9c873fc4bb8a81f6f2ab448a918', 'Đặng Quốc Dũng', 'dung.dq@husc.edu.vn', '0918246810', 'TUTOR', TRUE),
-('giasu_tram', '8c6976e5b5410415bde908bd4dee15dfb167a9c873fc4bb8a81f6f2ab448a918', 'Lê Hoàng Bảo Trâm', 'tram.lhb@husc.edu.vn', '0905312489', 'TUTOR', TRUE);
+('giasu_quang', '8c6976e5b5410415bde908bd4dee15dfb167a9c873fc4bb8a81f6f2ab448a918', 'Lê Hoàng Bảo Trâm', 'tram.lhb@husc.edu.vn', '0905312489', 'TUTOR', TRUE);
 
 -- Thêm hồ sơ gia sư mẫu (kèm tọa độ GPS tại TP. Huế)
 INSERT INTO Tutor_Profiles (user_id, university, student_card_id, subject, district, latitude, longitude, hourly_rate, status, rating, bio) VALUES

@@ -6,6 +6,24 @@
 
 CREATE DATABASE IF NOT EXISTS HueUni_TutorDB CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
 USE HueUni_TutorDB;
+-- . Các bảng danh mục dùng chung
+
+CREATE TABLE IF NOT EXISTS universities (
+    university_id INT PRIMARY KEY AUTO_INCREMENT,
+    university_name VARCHAR(150) NOT NULL UNIQUE
+);
+
+CREATE TABLE IF NOT EXISTS areas (
+    area_id INT PRIMARY KEY AUTO_INCREMENT,
+    area_name VARCHAR(100) NOT NULL UNIQUE
+);
+
+CREATE TABLE IF NOT EXISTS subjects (
+    subject_id INT PRIMARY KEY AUTO_INCREMENT,
+    subject_name VARCHAR(100) NOT NULL,
+    education_level VARCHAR(50) NOT NULL,
+    UNIQUE (subject_name, education_level)
+);
 
 -- 1. Bảng Người dùng (Users: Admin, Phụ huynh, Gia sư)
 CREATE TABLE IF NOT EXISTS Users (
@@ -13,19 +31,27 @@ CREATE TABLE IF NOT EXISTS Users (
     username VARCHAR(50) UNIQUE NOT NULL,
     password_hash VARCHAR(255) NOT NULL,
     full_name VARCHAR(100) NOT NULL,
-    email VARCHAR(100) UNIQUE NOT NULL,
-    phone VARCHAR(20),
+    email VARCHAR(100) NOT NULL,
+    phone VARCHAR(20) NOT NULL,
     role ENUM('ADMIN', 'PARENTS', 'TUTOR') NOT NULL DEFAULT 'PARENTS',
     is_verified BOOLEAN DEFAULT FALSE,
-    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    CONSTRAINT uq_users_email UNIQUE (email),
+    CONSTRAINT uq_users_phone UNIQUE (phone)
 );
+
 
 -- 2. Bảng Hồ sơ Gia sư Sinh viên (Tutor Profiles)
 CREATE TABLE IF NOT EXISTS Tutor_Profiles (
     tutor_id INT PRIMARY KEY AUTO_INCREMENT,
     user_id INT NOT NULL,
+    university_id INT NULL,
+    area_id INT NULL,
+    subject_id INT NULL,
     university VARCHAR(150) NOT NULL,
     student_card_id VARCHAR(50) NOT NULL,
+    student_card_image VARCHAR(255),
+    verify_status ENUM('PENDING', 'VERIFIED', 'REJECTED') NOT NULL DEFAULT 'PENDING',
     subject VARCHAR(100) NOT NULL,
     district VARCHAR(100) NOT NULL,
     latitude DECIMAL(10, 8),
@@ -34,7 +60,21 @@ CREATE TABLE IF NOT EXISTS Tutor_Profiles (
     status ENUM('Sẵn sàng', 'Đang dạy', 'Tạm nghỉ') DEFAULT 'Sẵn sàng',
     rating DECIMAL(2, 1) DEFAULT 5.0,
     bio TEXT,
-    FOREIGN KEY (user_id) REFERENCES Users(user_id) ON DELETE CASCADE
+    CONSTRAINT fk_tutor_user
+    FOREIGN KEY (user_id) REFERENCES Users(user_id)
+    ON DELETE CASCADE,
+
+CONSTRAINT fk_tutor_university
+    FOREIGN KEY (university_id) REFERENCES universities(university_id)
+    ON DELETE RESTRICT,
+
+CONSTRAINT fk_tutor_area
+    FOREIGN KEY (area_id) REFERENCES areas(area_id)
+    ON DELETE RESTRICT,
+
+CONSTRAINT fk_tutor_subject
+    FOREIGN KEY (subject_id) REFERENCES subjects(subject_id)
+    ON DELETE RESTRICT
 );
 
 -- Tạo Index tăng tốc truy vấn tìm kiếm & ghép lớp theo môn học và địa bàn
@@ -57,8 +97,13 @@ CREATE TABLE IF NOT EXISTS Classes (
     status ENUM('Chờ ghép', 'Đang học', 'Hoàn thành') DEFAULT 'Chờ ghép',
     payment_status ENUM('Chưa thu', 'Đã thanh toán') DEFAULT 'Chưa thu',
     created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
-    FOREIGN KEY (parent_id) REFERENCES Users(user_id),
-    FOREIGN KEY (tutor_id) REFERENCES Tutor_Profiles(tutor_id)
+        CONSTRAINT fk_class_parent
+        FOREIGN KEY (parent_id) REFERENCES Users(user_id)
+        ON DELETE RESTRICT,
+
+    CONSTRAINT fk_class_tutor
+        FOREIGN KEY (tutor_id) REFERENCES Tutor_Profiles(tutor_id)
+        ON DELETE RESTRICT
 );
 
 -- 4. Bảng Lịch dạy, Điểm danh & Sổ liên lạc điện tử (Lessons)
@@ -70,7 +115,9 @@ CREATE TABLE IF NOT EXISTS Lessons (
     topic VARCHAR(255) NOT NULL,
     progress_note TEXT,
     status ENUM('Scheduled', 'Completed', 'Cancelled') DEFAULT 'Scheduled',
-    FOREIGN KEY (class_id) REFERENCES Classes(class_id) ON DELETE CASCADE
+    CONSTRAINT fk_lesson_class
+    FOREIGN KEY (class_id) REFERENCES Classes(class_id)
+    ON DELETE CASCADE
 );
 
 -- 5. Bảng Đánh giá & Nhận xét gia sư (Reviews)
@@ -82,9 +129,17 @@ CREATE TABLE IF NOT EXISTS Reviews (
     rating INT CHECK (rating BETWEEN 1 AND 5),
     feedback TEXT,
     created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
-    FOREIGN KEY (lesson_id) REFERENCES Lessons(lesson_id),
-    FOREIGN KEY (parent_id) REFERENCES Users(user_id),
+    CONSTRAINT fk_review_lesson
+    FOREIGN KEY (lesson_id) REFERENCES Lessons(lesson_id)
+    ON DELETE RESTRICT,
+
+CONSTRAINT fk_review_parent
+    FOREIGN KEY (parent_id) REFERENCES Users(user_id)
+    ON DELETE RESTRICT,
+
+CONSTRAINT fk_review_tutor
     FOREIGN KEY (tutor_id) REFERENCES Tutor_Profiles(tutor_id)
+    ON DELETE RESTRICT
 );
 
 -- ============================================================================

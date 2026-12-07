@@ -28,7 +28,17 @@ document.addEventListener('DOMContentLoaded', () => {
         }
     });
 
-    // 2. Tu dong an thong bao flash() sau 4 giay
+    // 2. Dong/mo menu dieu huong tren thiet bi di dong
+    const mobileMenuToggle = document.querySelector('[data-mobile-menu-toggle], #mobile-menu-toggle, .mobile-menu-toggle');
+    const navbarCollapse = document.querySelector('[data-navbar-collapse], #navbar-collapse, .navbar-collapse');
+    if (mobileMenuToggle && navbarCollapse) {
+        mobileMenuToggle.addEventListener('click', () => {
+            const isOpen = navbarCollapse.classList.toggle('is-open');
+            mobileMenuToggle.setAttribute('aria-expanded', String(isOpen));
+        });
+    }
+
+    // 3. Tu dong an thong bao flash() sau 4 giay
     const flashAlerts = document.querySelectorAll('.alert, [data-flash-alert], .flash-message');
     flashAlerts.forEach((alertEl) => {
         setTimeout(() => {

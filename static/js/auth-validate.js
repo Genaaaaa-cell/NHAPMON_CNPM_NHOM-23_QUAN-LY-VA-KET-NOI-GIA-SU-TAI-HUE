@@ -4,7 +4,7 @@
 document.addEventListener('DOMContentLoaded', () => {
     const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
     const PHONE_REGEX = /^(0|\+84)[3|5|7|8|9][0-9]{8}$/;
-    const USER_CODE_REGEX = /^[a-zA-Z0-9._-]{5,20}$/;
+    const USER_CODE_REGEX = /^[a-zA-Z0-9._-]{3,30}$/;
 
     function showError(input, message) {
         clearError(input);
@@ -71,7 +71,7 @@ document.addEventListener('DOMContentLoaded', () => {
         try {
             const errors = JSON.parse(serverErrorBox.getAttribute('data-server-errors') || '{}');
             Object.entries(errors).forEach(([fieldName, msg]) => {
-                const field = document.querySelector([name=""], #);
+                const field = document.querySelector(`[name="${fieldName}"], #${fieldName}`);
                 if (field && msg) showError(field, msg);
             });
         } catch (_) {}
@@ -82,7 +82,7 @@ document.addEventListener('DOMContentLoaded', () => {
         if (!input || input.offsetParent === null) return true;
         const val = input.value.trim();
         const type = input.type;
-        const idName = ${input.id} .toLowerCase();
+        const idName = `${input.id} ${input.name}`.toLowerCase();
         const label = (input.closest('div')?.parentElement?.innerText || input.placeholder || '').toLowerCase();
 
         if (!val) {
@@ -153,8 +153,8 @@ document.addEventListener('DOMContentLoaded', () => {
             });
 
             form.querySelectorAll('select').forEach((sel) => {
-                if (sel.offsetParent !== null && (!sel.value || sel.selectedIndex === 0)) {
-                    showError(sel, 'Vui long chon Truong / Khoa truc thuoc.');
+                if (sel.offsetParent !== null && sel.hasAttribute('required') && (!sel.value || sel.selectedIndex === 0)) {
+                    showError(sel, 'Vui lòng chọn Trường / Khoa trực thuộc.');
                     isValid = false;
                 }
             });

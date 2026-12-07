@@ -19,13 +19,16 @@ document.addEventListener('DOMContentLoaded', () => {
       }
 
       // -------------------- TRẠNG THÁI ỨNG DỤNG --------------------
+      const authWorkspace = document.getElementById('auth-workspace');
+      const initialTab = authWorkspace?.dataset?.initialTab
+        || (window.location.hash === '#register' || new URLSearchParams(window.location.search).get('tab') === 'register' ? 'register' : 'login');
+
       const state = {
-        activeTab: 'login',       // 'login' | 'register'
-        registerRole: 'student',  // 'student' | 'lecturer'
+        activeTab: initialTab,
+        registerRole: document.getElementById('reg-role')?.value || 'TUTOR',
       };
 
       // -------------------- TRUY XUẤT PHẦN TỬ DOM --------------------
-      const authWorkspace = document.getElementById('auth-workspace');
       const authenticatedPreview = document.getElementById('authenticated-preview');
 
       const tabLogin = document.getElementById('tab-login');
@@ -71,8 +74,8 @@ document.addEventListener('DOMContentLoaded', () => {
         }
       });
 
-      // Ngăn chặn hành vi kéo chọn văn bản trên các phần tử không phải ô nhập liệu
-      document.addEventListener('selectstart', (e) => {
+      // Ngăn chặn hành vi kéo chọn văn bản trên các phần tử không phải ô nhập liệu trong khung auth
+      authWorkspace?.addEventListener('selectstart', (e) => {
         if (e.target.tagName !== 'INPUT' && e.target.tagName !== 'TEXTAREA') {
           e.preventDefault();
         }
@@ -218,12 +221,19 @@ document.addEventListener('DOMContentLoaded', () => {
         }
       }
 
-      tabLogin.addEventListener('click', () => switchTab('login'));
-      tabRegister.addEventListener('click', () => switchTab('register'));
+      tabLogin?.addEventListener('click', () => switchTab('login'));
+      tabRegister?.addEventListener('click', () => switchTab('register'));
+      if (state.activeTab === 'register') {
+        switchTab('register');
+      }
 
-      // -------------------- 5. CHUYỂN ĐỔI VAI TRÒ (SINH VIÊN / GIẢNG VIÊN) --------------------
+      // -------------------- 5. CHUYỂN ĐỔI VAI TRÒ (GIA SƯ / PHỤ HUYNH) --------------------
+      const regRoleInput = document.getElementById('reg-role');
+      const tutorFields = document.getElementById('tutor-fields');
+
       function setRegisterRole(role) {
         state.registerRole = role;
+        if (regRoleInput) regRoleInput.value = role;
 
         roleCards.forEach((card) => {
           const isSelected = card.dataset.role === role;
@@ -233,26 +243,32 @@ document.addEventListener('DOMContentLoaded', () => {
           if (isSelected) {
             card.classList.remove('border-slate-200', 'bg-white', 'text-slate-700');
             card.classList.add('border-indigo-600', 'bg-indigo-50/70', 'text-indigo-900');
-            iconBox.classList.remove('bg-slate-100', 'text-slate-600');
-            iconBox.classList.add('bg-indigo-600', 'text-white');
-            subText.classList.remove('text-slate-500');
-            subText.classList.add('text-indigo-700/80');
+            iconBox?.classList.remove('bg-slate-100', 'text-slate-600');
+            iconBox?.classList.add('bg-indigo-600', 'text-white');
+            subText?.classList.remove('text-slate-500');
+            subText?.classList.add('text-indigo-700/80');
           } else {
             card.classList.remove('border-indigo-600', 'bg-indigo-50/70', 'text-indigo-900');
             card.classList.add('border-slate-200', 'bg-white', 'text-slate-700');
-            iconBox.classList.remove('bg-indigo-600', 'text-white');
-            iconBox.classList.add('bg-slate-100', 'text-slate-600');
-            subText.classList.remove('text-indigo-700/80');
-            subText.classList.add('text-slate-500');
+            iconBox?.classList.remove('bg-indigo-600', 'text-white');
+            iconBox?.classList.add('bg-slate-100', 'text-slate-600');
+            subText?.classList.remove('text-indigo-700/80');
+            subText?.classList.add('text-slate-500');
           }
         });
 
-        if (role === 'student') {
-          regCodeLabel.innerHTML = 'Mã sinh viên <span class="text-rose-500">*</span>';
-          regCodeInput.placeholder = 'VD: 22T1020891';
-        } else {
-          regCodeLabel.innerHTML = 'Mã cán bộ <span class="text-rose-500">*</span>';
-          regCodeInput.placeholder = 'VD: CB-DHH-042';
+        const isTutor = role === 'TUTOR' || role === 'student';
+        if (tutorFields) {
+          tutorFields.classList.toggle('hidden', !isTutor);
+        }
+        if (regCodeLabel && regCodeInput) {
+          if (isTutor) {
+            regCodeLabel.innerHTML = 'Mã sinh viên <span class="text-rose-500">*</span>';
+            regCodeInput.placeholder = 'VD: 22T1020891';
+          } else {
+            regCodeLabel.innerHTML = 'Mã định danh <span class="text-slate-400">(Không bắt buộc)</span>';
+            regCodeInput.placeholder = 'Không bắt buộc với Phụ huynh';
+          }
         }
         setFieldError('reg-code', 'error-reg-code', '');
       }
@@ -260,6 +276,7 @@ document.addEventListener('DOMContentLoaded', () => {
       roleCards.forEach((card) => {
         card.addEventListener('click', () => setRegisterRole(card.dataset.role));
       });
+      setRegisterRole(state.registerRole);
 
       // -------------------- 6. ẨN / HIỆN MẬT KHẨU --------------------
       document.querySelectorAll('[data-toggle-password]').forEach((btn) => {
@@ -318,24 +335,29 @@ document.addEventListener('DOMContentLoaded', () => {
       });
 
       // -------------------- 8. ĐIỀN THỬ DỮ LIỆU MẪU --------------------
-      fillSampleBtn.addEventListener('click', () => {
+      fillSampleBtn?.addEventListener('click', () => {
         if (state.activeTab === 'login') {
-          document.getElementById('login-identifier').value = '22T1020456';
-          document.getElementById('login-password').value = 'HueUni@2026';
+          document.getElementById('login-identifier').value = 'giasu_dung';
+          document.getElementById('login-password').value = 'Password123@';
           setFieldError('login-identifier', 'error-login-identifier', '');
           setFieldError('login-password', 'error-login-password', '');
-          showToast('Đã điền dữ liệu Đăng nhập mẫu', 'Nhấn "Đăng nhập" để xem thẻ sinh viên điện tử.', 'info');
+          showToast('Đã điền dữ liệu Đăng nhập mẫu', 'Nhấn "Đăng nhập hệ thống" để tiếp tục.', 'info');
         } else {
-          if (state.registerRole === 'student') {
-            document.getElementById('reg-fullname').value = 'Trần Hoàng Minh Khôi';
-            document.getElementById('reg-university').value = 'ĐH Khoa học - ĐHH';
+          const isTutor = state.registerRole === 'TUTOR' || state.registerRole === 'student';
+          document.getElementById('reg-fullname').value = isTutor ? 'Trần Hoàng Minh Khôi' : 'Chị Nguyễn Thị Mai';
+          if (document.getElementById('reg-username')) {
+            document.getElementById('reg-username').value = isTutor ? 'giasu_khoi' : 'phuhuynh_mai';
+          }
+          if (document.getElementById('reg-phone')) {
+            document.getElementById('reg-phone').value = '0912345678';
+          }
+          if (isTutor) {
+            const uniSel = document.getElementById('reg-university');
+            if (uniSel && uniSel.options.length > 1) uniSel.selectedIndex = 1;
             document.getElementById('reg-code').value = '23T1020891';
             document.getElementById('reg-email').value = '23t1020891@husc.edu.vn';
           } else {
-            document.getElementById('reg-fullname').value = 'TS. Lê Thị Thanh Hương';
-            document.getElementById('reg-university').value = 'ĐH Sư phạm - ĐHH';
-            document.getElementById('reg-code').value = 'CB-HUCE-018';
-            document.getElementById('reg-email').value = 'huong.ltt@huce.edu.vn';
+            document.getElementById('reg-email').value = 'phmai@gmail.com';
           }
           document.getElementById('reg-password').value = 'SinhVienHue#2026';
           document.getElementById('reg-confirm-password').value = 'SinhVienHue#2026';
@@ -385,22 +407,21 @@ document.addEventListener('DOMContentLoaded', () => {
         showToast('Đã đăng xuất', 'Hẹn gặp lại bạn trên UniConnect — Kết nối Sinh viên Huế!', 'info');
       }
 
-      document.getElementById('logout-btn').addEventListener('click', handleLogout);
-      document.getElementById('back-to-auth-btn').addEventListener('click', handleLogout);
+      document.getElementById('logout-btn')?.addEventListener('click', handleLogout);
+      document.getElementById('back-to-auth-btn')?.addEventListener('click', handleLogout);
 
       // -------------------- 10. XỬ LÝ SUBMIT FORM ĐĂNG NHẬP --------------------
-      loginForm.addEventListener('submit', (e) => {
-        e.preventDefault();
+      loginForm?.addEventListener('submit', (e) => {
         const identifier = document.getElementById('login-identifier').value.trim();
         const password = document.getElementById('login-password').value;
 
         let isValid = true;
 
         if (!identifier) {
-          setFieldError('login-identifier', 'error-login-identifier', 'Vui lòng nhập Email sinh viên hoặc Mã số sinh viên.');
+          setFieldError('login-identifier', 'error-login-identifier', 'Vui lòng nhập tên đăng nhập, Email hoặc Mã sinh viên.');
           isValid = false;
-        } else if (identifier.length < 5) {
-          setFieldError('login-identifier', 'error-login-identifier', 'Thông tin đăng nhập phải có ít nhất 5 ký tự.');
+        } else if (identifier.length < 3) {
+          setFieldError('login-identifier', 'error-login-identifier', 'Thông tin đăng nhập phải có ít nhất 3 ký tự.');
           isValid = false;
         }
 
@@ -412,7 +433,17 @@ document.addEventListener('DOMContentLoaded', () => {
           isValid = false;
         }
 
-        if (!isValid) return;
+        if (!isValid) {
+          e.preventDefault();
+          return;
+        }
+
+        // Nếu form có action POST về Flask server thì gửi trực tiếp lên server
+        if (loginForm.getAttribute('action')) {
+          return;
+        }
+
+        e.preventDefault();
 
         const submitBtn = document.getElementById('login-submit-btn');
         const originalHTML = submitBtn.innerHTML;
@@ -466,16 +497,15 @@ document.addEventListener('DOMContentLoaded', () => {
       });
 
       // -------------------- 12. XỬ LÝ SUBMIT FORM ĐĂNG KÝ --------------------
-      registerForm.addEventListener('submit', (e) => {
-        e.preventDefault();
-
+      registerForm?.addEventListener('submit', (e) => {
         const fullname = document.getElementById('reg-fullname').value.trim();
-        const university = document.getElementById('reg-university').value;
-        const code = document.getElementById('reg-code').value.trim();
+        const university = document.getElementById('reg-university')?.value || '';
+        const code = document.getElementById('reg-code')?.value.trim() || '';
         const email = document.getElementById('reg-email').value.trim();
         const password = document.getElementById('reg-password').value;
         const confirmPassword = document.getElementById('reg-confirm-password').value;
         const termsAccepted = document.getElementById('reg-terms').checked;
+        const isTutor = state.registerRole === 'TUTOR' || state.registerRole === 'student';
 
         let isValid = true;
         const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
@@ -485,14 +515,13 @@ document.addEventListener('DOMContentLoaded', () => {
           isValid = false;
         }
 
-        if (!university) {
+        if (isTutor && !university) {
           setFieldError('reg-university', 'error-reg-university', 'Vui lòng chọn Trường / Khoa trực thuộc.');
           isValid = false;
         }
 
-        if (!code || code.length < 5) {
-          const labelName = state.registerRole === 'student' ? 'Mã sinh viên' : 'Mã cán bộ';
-          setFieldError('reg-code', 'error-reg-code', `Vui lòng nhập ${labelName} hợp lệ (tối thiểu 5 ký tự).`);
+        if (isTutor && (!code || code.length < 5)) {
+          setFieldError('reg-code', 'error-reg-code', 'Vui lòng nhập Mã sinh viên hợp lệ (tối thiểu 5 ký tự).');
           isValid = false;
         }
 
@@ -501,8 +530,8 @@ document.addEventListener('DOMContentLoaded', () => {
           isValid = false;
         }
 
-        if (!password || password.length < 8) {
-          setFieldError('reg-password', 'error-reg-password', 'Mật khẩu phải có tối thiểu 8 ký tự.');
+        if (!password || password.length < 6) {
+          setFieldError('reg-password', 'error-reg-password', 'Mật khẩu phải có tối thiểu 6 ký tự.');
           isValid = false;
         }
 
@@ -520,9 +549,17 @@ document.addEventListener('DOMContentLoaded', () => {
         }
 
         if (!isValid) {
+          e.preventDefault();
           showToast('Vui lòng kiểm tra lại', 'Một số thông tin đăng ký chưa hợp lệ.', 'error');
           return;
         }
+
+        // Nếu form có action POST về Flask server thì gửi trực tiếp lên server
+        if (registerForm.getAttribute('action')) {
+          return;
+        }
+
+        e.preventDefault();
 
         const submitBtn = document.getElementById('register-submit-btn');
         const originalHTML = submitBtn.innerHTML;
@@ -555,16 +592,16 @@ document.addEventListener('DOMContentLoaded', () => {
       // -------------------- 13. CÔ LẬP NỀN KHI MỞ MODAL (INERT + POINTER-EVENTS-NONE) --------------------
       function setBackgroundLocked(locked) {
         if (locked) {
-          authWorkspace.setAttribute('inert', '');
-          authWorkspace.classList.add('pointer-events-none');
-          authenticatedPreview.setAttribute('inert', '');
-          authenticatedPreview.classList.add('pointer-events-none');
+          authWorkspace?.setAttribute('inert', '');
+          authWorkspace?.classList.add('pointer-events-none');
+          authenticatedPreview?.setAttribute('inert', '');
+          authenticatedPreview?.classList.add('pointer-events-none');
         } else {
-          if (!authWorkspace.classList.contains('hidden')) {
+          if (authWorkspace && !authWorkspace.classList.contains('hidden')) {
             authWorkspace.removeAttribute('inert');
             authWorkspace.classList.remove('pointer-events-none');
           }
-          if (!authenticatedPreview.classList.contains('hidden')) {
+          if (authenticatedPreview && !authenticatedPreview.classList.contains('hidden')) {
             authenticatedPreview.removeAttribute('inert');
             authenticatedPreview.classList.remove('pointer-events-none');
           }

@@ -1,557 +1,260 @@
-﻿<!DOCTYPE html>
-<html lang="vi">
-<head>
-  <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>TutorLink — Hệ Thống Quản Lý Gia Sư & Lớp Học</title>
+﻿{% extends "layout.html" %}
+
+{% block title %}HueUni — Trang chủ Kết nối Gia sư tại Huế{% endblock %}
+
+{% block extra_css %}
   <script src="https://cdn.tailwindcss.com/3.4.17"></script>
-  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1"></script>
-  <link rel="preconnect" href="https://fonts.googleapis.com">
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="../static/css/index.css">
-  <link rel="stylesheet" href="../static/css/design-system.css">
-</head>
-<body class="min-h-screen flex flex-col">
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/index.css') }}" />
+{% endblock %}
 
-  <!-- Top Header -->
-  <header class="bg-white border-b border-slate-200 sticky top-0 z-30">
-    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-      <div class="flex items-center justify-between h-16 gap-3">
-        <!-- Brand -->
-        <div class="flex items-center gap-3">
-          <div class="w-10 h-10 rounded-xl bg-indigo-600 flex items-center justify-center text-white font-bold text-lg shadow-sm">
-            TL
-          </div>
-          <div>
-            <h1 class="text-base sm:text-lg font-bold text-slate-900 leading-tight">TutorLink Manager</h1>
-            <p class="text-xs text-slate-500 hidden sm:block">Hệ thống quản lý trung tâm & kết nối gia sư</p>
-          </div>
-        </div>
+{% block content %}
+  {% set subject_list = subjects | default([
+    'Toán', 'Vật lý', 'Hóa học', 'Tiếng Anh', 'Ngữ văn', 'Tin học', 'Luyện thi vào 10', 'Luyện thi THPTQG'
+  ]) %}
+  {% set area_list = areas | default([
+    'Vỹ Dạ', 'An Cựu', 'Phú Nhuận', 'Xuân Phú', 'Thuận Hòa', 'Vĩnh Ninh', 'Hương Thủy', 'Hương Trà'
+  ]) %}
+  {% set tutor_list = featured_tutors if featured_tutors is defined else (tutors | default([])) %}
+  {% set class_list = recent_classes if recent_classes is defined else (new_classes if new_classes is defined else (classes | default([]))) %}
+  {% set kpi = stats | default({}) %}
 
-        <!-- Navigation Tabs -->
-        <nav class="hidden md:flex items-center gap-1 bg-slate-100 p-1 rounded-xl" aria-label="Main Navigation">
-          <button type="button" data-tab="dashboard" class="nav-tab px-3.5 py-1.5 rounded-lg text-sm font-medium transition-all bg-white text-indigo-600 shadow-sm">
-            Tổng quan
-          </button>
-          <button type="button" data-tab="tutors" class="nav-tab px-3.5 py-1.5 rounded-lg text-sm font-medium transition-all text-slate-600 hover:text-slate-900">
-            Gia sư <span id="badge-tutors" class="ml-1 px-1.5 py-0.5 text-xs rounded-full bg-indigo-50 text-indigo-600">0</span>
-          </button>
-          <button type="button" data-tab="classes" class="nav-tab px-3.5 py-1.5 rounded-lg text-sm font-medium transition-all text-slate-600 hover:text-slate-900">
-            Lớp học <span id="badge-classes" class="ml-1 px-1.5 py-0.5 text-xs rounded-full bg-amber-100 text-amber-700">0</span>
-          </button>
-          <button type="button" data-tab="schedule" class="nav-tab px-3.5 py-1.5 rounded-lg text-sm font-medium transition-all text-slate-600 hover:text-slate-900">
-            Lịch dạy & Điểm danh
-          </button>
-          <button type="button" data-tab="finance" class="nav-tab px-3.5 py-1.5 rounded-lg text-sm font-medium transition-all text-slate-600 hover:text-slate-900">
-            Học phí & Thu chi
-          </button>
-        </nav>
+  <div class="space-y-8">
+    <!-- 1. HERO & THANH TÌM KIẾM NHANH -->
+    <section class="hue-hero">
+      <div class="hue-hero-glow w-72 h-72 bg-sky-400 -top-20 -left-16"></div>
+      <div class="hue-hero-glow w-72 h-72 bg-indigo-400 -bottom-24 -right-12"></div>
 
-        <!-- Quick Actions -->
-        <div class="flex items-center gap-2">
-          <button type="button" id="btn-quick-class" class="px-3 py-1.5 rounded-lg text-xs sm:text-sm font-medium bg-indigo-50 text-indigo-700 hover:bg-indigo-100 transition">
-            + Mở lớp mới
-          </button>
-          <button type="button" id="btn-quick-tutor" class="px-3 py-1.5 rounded-lg text-xs sm:text-sm font-medium bg-indigo-600 text-white hover:bg-indigo-700 transition shadow-sm">
-            + Thêm gia sư
-          </button>
-        </div>
-      </div>
+      <div class="relative z-10 max-w-4xl">
+        <span class="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-white/15 border border-white/20 text-xs font-semibold text-sky-100 mb-3">
+          🎓 Nền tảng Quản lý &amp; Kết nối Gia sư Sinh viên tại TP. Huế
+        </span>
+        <h1 class="text-2xl sm:text-3xl lg:text-4xl font-extrabold tracking-tight leading-tight">
+          Tìm Gia sư Sinh viên Huế uy tín theo bán kính 3–5 km
+        </h1>
+        <p class="mt-2.5 text-sm sm:text-base text-blue-100 max-w-2xl">
+          Kết nối trực tiếp phụ huynh và gia sư từ Đại học Sư phạm, Khoa học, Ngoại ngữ, Kinh tế, Y Dược Huế — xác thực thẻ sinh viên minh bạch và sổ liên lạc điện tử.
+        </p>
 
-      <!-- Mobile Navigation Bar -->
-      <div class="flex md:hidden items-center gap-1 overflow-x-auto py-2 border-t border-slate-100 custom-scrollbar">
-        <button type="button" data-tab="dashboard" class="nav-tab shrink-0 px-3 py-1.5 rounded-lg text-xs font-medium bg-indigo-600 text-white">
-          Tổng quan
-        </button>
-        <button type="button" data-tab="tutors" class="nav-tab shrink-0 px-3 py-1.5 rounded-lg text-xs font-medium text-slate-600 bg-slate-100">
-          Gia sư
-        </button>
-        <button type="button" data-tab="classes" class="nav-tab shrink-0 px-3 py-1.5 rounded-lg text-xs font-medium text-slate-600 bg-slate-100">
-          Lớp học
-        </button>
-        <button type="button" data-tab="schedule" class="nav-tab shrink-0 px-3 py-1.5 rounded-lg text-xs font-medium text-slate-600 bg-slate-100">
-          Lịch dạy
-        </button>
-        <button type="button" data-tab="finance" class="nav-tab shrink-0 px-3 py-1.5 rounded-lg text-xs font-medium text-slate-600 bg-slate-100">
-          Học phí
-        </button>
-      </div>
-    </div>
-  </header>
-
-  <!-- Main Content Container -->
-  <main class="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-6 space-y-6">
-
-    <!-- VIEW 1: DASHBOARD -->
-    <section id="view-dashboard" class="space-y-6">
-      <!-- KPI Row -->
-      <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-        <div class="bg-white p-5 rounded-2xl border border-slate-200 shadow-sm">
-          <div class="flex items-center justify-between">
-            <span class="text-xs font-semibold uppercase tracking-wider text-slate-500">Tổng Gia sư</span>
-            <span class="w-8 h-8 rounded-lg bg-indigo-50 text-indigo-600 flex items-center justify-center font-bold text-sm">GS</span>
-          </div>
-          <p id="kpi-total-tutors" class="text-2xl font-bold text-slate-900 mt-2">0</p>
-          <p id="kpi-sub-tutors" class="text-xs text-emerald-600 mt-1">Đang sẵn sàng nhận lớp</p>
-        </div>
-
-        <div class="bg-white p-5 rounded-2xl border border-slate-200 shadow-sm">
-          <div class="flex items-center justify-between">
-            <span class="text-xs font-semibold uppercase tracking-wider text-slate-500">Lớp Đang Hoạt Động</span>
-            <span class="w-8 h-8 rounded-lg bg-amber-50 text-amber-600 flex items-center justify-center font-bold text-sm">LH</span>
-          </div>
-          <p id="kpi-active-classes" class="text-2xl font-bold text-slate-900 mt-2">0</p>
-          <p id="kpi-waiting-classes" class="text-xs text-amber-600 mt-1">0 lớp đang chờ ghép gia sư</p>
-        </div>
-
-        <div class="bg-white p-5 rounded-2xl border border-slate-200 shadow-sm">
-          <div class="flex items-center justify-between">
-            <span class="text-xs font-semibold uppercase tracking-wider text-slate-500">Tổng Học Phí Tháng</span>
-            <span class="w-8 h-8 rounded-lg bg-emerald-50 text-emerald-600 flex items-center justify-center font-bold text-sm">VNĐ</span>
-          </div>
-          <p id="kpi-monthly-revenue" class="text-2xl font-bold text-slate-900 mt-2">0 ₫</p>
-          <p id="kpi-commission" class="text-xs text-slate-500 mt-1">Phí trung tâm: 0 ₫</p>
-        </div>
-
-        <div class="bg-white p-5 rounded-2xl border border-slate-200 shadow-sm">
-          <div class="flex items-center justify-between">
-            <span class="text-xs font-semibold uppercase tracking-wider text-slate-500">Tỷ Lệ Ghép Lớp</span>
-            <span class="w-8 h-8 rounded-lg bg-sky-50 text-sky-600 flex items-center justify-center font-bold text-sm">%</span>
-          </div>
-          <p id="kpi-match-rate" class="text-2xl font-bold text-slate-900 mt-2">0%</p>
-          <p id="kpi-total-sessions" class="text-xs text-sky-600 mt-1">0 buổi học đã điểm danh</p>
-        </div>
-      </div>
-
-      <!-- Charts Row -->
-      <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
-        <div class="lg:col-span-2 bg-white p-5 rounded-2xl border border-slate-200 shadow-sm">
-          <div class="flex items-center justify-between mb-4">
-            <div>
-              <h2 class="text-base font-bold text-slate-900">Phân bổ lớp học & học phí theo môn</h2>
-              <p class="text-xs text-slate-500">Thống kê học phí hàng tháng (nghìn VNĐ) theo từng bộ môn</p>
+        <!-- Thanh tìm kiếm nhanh (đổ dữ liệu động Môn học & Khu vực tại Huế) -->
+        <form action="/tutors" method="GET" class="hue-search-bar mt-6">
+          <div class="grid grid-cols-1 md:grid-cols-12 gap-2.5 items-center">
+            <div class="md:col-span-4">
+              <label for="quick-search-q" class="sr-only">Từ khóa tìm kiếm</label>
+              <input
+                type="text"
+                id="quick-search-q"
+                name="q"
+                value="{{ request.args.get('q', '') }}"
+                placeholder="Nhập tên gia sư, trường ĐH Huế..."
+                class="hue-search-input"
+              />
             </div>
-          </div>
-          <div class="relative h-72">
-            <canvas id="chart-subjects"></canvas>
-          </div>
-        </div>
 
-        <div class="bg-white p-5 rounded-2xl border border-slate-200 shadow-sm">
-          <div class="mb-4">
-            <h2 class="text-base font-bold text-slate-900">Trạng thái lớp học</h2>
-            <p class="text-xs text-slate-500">Tỷ lệ lớp đang học, chờ ghép và hoàn thành</p>
-          </div>
-          <div class="relative h-72">
-            <canvas id="chart-status"></canvas>
-          </div>
-        </div>
-      </div>
-
-      <!-- Urgent Unassigned Classes & Recent Sessions -->
-      <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
-        <!-- Waiting Classes -->
-        <div class="bg-white p-5 rounded-2xl border border-slate-200 shadow-sm flex flex-col">
-          <div class="flex items-center justify-between mb-4">
-            <div>
-              <h2 class="text-base font-bold text-slate-900">Lớp cần tìm gia sư ngay</h2>
-              <p class="text-xs text-slate-500">Bấm "Ghép gia sư" để chọn gia sư phù hợp theo môn</p>
-            </div>
-            <button type="button" id="btn-goto-classes" class="text-xs font-semibold text-indigo-600 hover:text-indigo-800">
-              Xem tất cả →
-            </button>
-          </div>
-          <div id="dashboard-waiting-list" class="space-y-3 flex-1"></div>
-        </div>
-
-        <!-- Upcoming Schedule & Quick Actions -->
-        <div class="bg-white p-5 rounded-2xl border border-slate-200 shadow-sm flex flex-col">
-          <div class="flex items-center justify-between mb-4">
-            <div>
-              <h2 class="text-base font-bold text-slate-900">Ca dạy trong tuần & Điểm danh nhanh</h2>
-              <p class="text-xs text-slate-500">Ghi nhận buổi dạy để tự động tính lương gia sư</p>
-            </div>
-            <button type="button" id="btn-goto-schedule" class="text-xs font-semibold text-indigo-600 hover:text-indigo-800">
-              Lịch chi tiết →
-            </button>
-          </div>
-          <div id="dashboard-schedule-list" class="space-y-3 flex-1"></div>
-        </div>
-      </div>
-    </section>
-
-    <!-- VIEW 2: TUTORS MANAGEMENT -->
-    <section id="view-tutors" class="hidden space-y-5">
-      <div class="bg-white p-4 sm:p-5 rounded-2xl border border-slate-200 shadow-sm">
-        <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
-          <div>
-            <h2 class="text-lg font-bold text-slate-900">Danh sách Gia sư</h2>
-            <p class="text-xs text-slate-500">Quản lý hồ sơ năng lực, môn dạy, khu vực và trạng thái nhận lớp</p>
-          </div>
-          <div class="flex flex-wrap items-center gap-2">
-            <input type="text" id="filter-tutor-search" placeholder="Tìm tên, môn dạy, trường..." class="px-3.5 py-2 rounded-xl border border-slate-200 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500 w-full sm:w-60">
-            <select id="filter-tutor-subject" class="px-3 py-2 rounded-xl border border-slate-200 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500">
-              <option value="ALL">Tất cả môn học</option>
-              <option value="Toán">Toán học</option>
-              <option value="Hóa học">Hóa học</option>
-              <option value="Tin học">Tin học / Lập trình</option>
-              <option value="Tiếng Anh">Tiếng Anh</option>
-              <option value="Vật lý">Vật lý</option>
-              <option value="Ngữ văn">Ngữ văn</option>
-            </select>
-            <select id="filter-tutor-status" class="px-3 py-2 rounded-xl border border-slate-200 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500">
-              <option value="ALL">Mọi trạng thái</option>
-              <option value="Sẵn sàng">Sẵn sàng nhận lớp</option>
-              <option value="Đang dạy">Đang dạy</option>
-              <option value="Tạm nghỉ">Tạm nghỉ</option>
-            </select>
-          </div>
-        </div>
-      </div>
-
-      <!-- Tutors Grid -->
-      <div id="tutors-grid" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4"></div>
-    </section>
-
-    <!-- VIEW 3: CLASSES & STUDENTS MANAGEMENT -->
-    <section id="view-classes" class="hidden space-y-5">
-      <div class="bg-white p-4 sm:p-5 rounded-2xl border border-slate-200 shadow-sm">
-        <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
-          <div>
-            <h2 class="text-lg font-bold text-slate-900">Quản lý Lớp học & Yêu cầu tìm Gia sư</h2>
-            <p class="text-xs text-slate-500">Theo dõi các lớp phụ huynh đăng ký, ghép gia sư và quản lý tiến độ</p>
-          </div>
-          <div class="flex flex-wrap items-center gap-2">
-            <input type="text" id="filter-class-search" placeholder="Tìm mã lớp, tên học viên, địa chỉ..." class="px-3.5 py-2 rounded-xl border border-slate-200 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500 w-full sm:w-64">
-            <select id="filter-class-status" class="px-3 py-2 rounded-xl border border-slate-200 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500">
-              <option value="ALL">Tất cả trạng thái</option>
-              <option value="Chờ ghép">Chờ ghép gia sư</option>
-              <option value="Đang học">Đang học</option>
-              <option value="Hoàn thành">Hoàn thành</option>
-            </select>
-            <select id="filter-class-subject" class="px-3 py-2 rounded-xl border border-slate-200 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500">
-              <option value="ALL">Tất cả môn</option>
-              <option value="Toán">Toán học</option>
-              <option value="Hóa học">Hóa học</option>
-              <option value="Tin học">Tin học / Lập trình</option>
-              <option value="Tiếng Anh">Tiếng Anh</option>
-              <option value="Vật lý">Vật lý</option>
-            </select>
-          </div>
-        </div>
-      </div>
-
-      <!-- Classes Table -->
-      <div class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
-        <div class="overflow-x-auto custom-scrollbar">
-          <table class="w-full text-left border-collapse">
-            <thead>
-              <tr class="bg-slate-50 border-b border-slate-200 text-xs font-semibold text-slate-600 uppercase">
-                <th class="py-3.5 px-4">Mã & Môn học</th>
-                <th class="py-3.5 px-4">Học viên & Địa chỉ</th>
-                <th class="py-3.5 px-4">Lịch học & Yêu cầu</th>
-                <th class="py-3.5 px-4">Học phí / tháng</th>
-                <th class="py-3.5 px-4">Gia sư phụ trách</th>
-                <th class="py-3.5 px-4">Trạng thái</th>
-                <th class="py-3.5 px-4 text-right">Thao tác</th>
-              </tr>
-            </thead>
-            <tbody id="classes-table-body" class="divide-y divide-slate-100 text-sm"></tbody>
-          </table>
-        </div>
-      </div>
-    </section>
-
-    <!-- VIEW 4: SCHEDULE & ATTENDANCE -->
-    <section id="view-schedule" class="hidden space-y-5">
-      <div class="bg-white p-4 sm:p-5 rounded-2xl border border-slate-200 shadow-sm flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-        <div>
-          <h2 class="text-lg font-bold text-slate-900">Thời khóa biểu & Điểm danh buổi dạy</h2>
-          <p class="text-xs text-slate-500">Ghi nhận điểm danh từng buổi dạy để tính số buổi hoàn thành trong tháng</p>
-        </div>
-        <div class="flex items-center gap-2">
-          <select id="filter-schedule-day" class="px-3 py-2 rounded-xl border border-slate-200 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500">
-            <option value="ALL">Cả tuần (Thứ 2 - CN)</option>
-            <option value="Thứ 2">Thứ 2</option>
-            <option value="Thứ 3">Thứ 3</option>
-            <option value="Thứ 4">Thứ 4</option>
-            <option value="Thứ 5">Thứ 5</option>
-            <option value="Thứ 6">Thứ 6</option>
-            <option value="Thứ 7">Thứ 7</option>
-            <option value="Chủ nhật">Chủ nhật</option>
-          </select>
-          <button type="button" id="btn-add-session" class="px-3.5 py-2 rounded-xl text-sm font-medium bg-indigo-600 text-white hover:bg-indigo-700 transition">
-            + Thêm ca dạy
-          </button>
-        </div>
-      </div>
-
-      <div id="schedule-grid" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4"></div>
-    </section>
-
-    <!-- VIEW 5: FINANCE & PAYROLL -->
-    <section id="view-finance" class="hidden space-y-5">
-      <div class="bg-white p-4 sm:p-5 rounded-2xl border border-slate-200 shadow-sm flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-        <div>
-          <h2 class="text-lg font-bold text-slate-900">Quản lý Học phí, Lương Gia sư & Hoa hồng</h2>
-          <p class="text-xs text-slate-500">Theo dõi thu học phí từ phụ huynh, chi trả thù lao gia sư và xuất báo cáo CSV</p>
-        </div>
-        <div class="flex flex-wrap items-center gap-2">
-          <select id="filter-finance-status" class="px-3 py-2 rounded-xl border border-slate-200 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500">
-            <option value="ALL">Tất cả phiếu thu</option>
-            <option value="Đã thanh toán">Đã thanh toán</option>
-            <option value="Chưa thu">Chưa thu học phí</option>
-          </select>
-          <button type="button" id="btn-export-csv" class="px-3.5 py-2 rounded-xl text-sm font-medium bg-emerald-600 text-white hover:bg-emerald-700 transition">
-            Xuất CSV Báo cáo
-          </button>
-          <button type="button" id="btn-reset-data" class="px-3.5 py-2 rounded-xl text-sm font-medium bg-slate-100 text-slate-700 hover:bg-slate-200 transition">
-            Khôi phục dữ liệu mẫu
-          </button>
-        </div>
-      </div>
-
-      <!-- Finance Summary Strip -->
-      <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
-        <div class="bg-white p-4 rounded-2xl border border-slate-200">
-          <span class="text-xs text-slate-500 font-medium">Đã thu trong tháng</span>
-          <p id="fin-collected" class="text-xl font-bold text-emerald-600 mt-1">0 ₫</p>
-        </div>
-        <div class="bg-white p-4 rounded-2xl border border-slate-200">
-          <span class="text-xs text-slate-500 font-medium">Còn cần thu từ phụ huynh</span>
-          <p id="fin-pending" class="text-xl font-bold text-amber-600 mt-1">0 ₫</p>
-        </div>
-        <div class="bg-white p-4 rounded-2xl border border-slate-200">
-          <span class="text-xs text-slate-500 font-medium">Tổng phí dịch vụ trung tâm</span>
-          <p id="fin-net-commission" class="text-xl font-bold text-indigo-600 mt-1">0 ₫</p>
-        </div>
-      </div>
-
-      <!-- Finance Table -->
-      <div class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
-        <div class="overflow-x-auto custom-scrollbar">
-          <table class="w-full text-left border-collapse">
-            <thead>
-              <tr class="bg-slate-50 border-b border-slate-200 text-xs font-semibold text-slate-600 uppercase">
-                <th class="py-3.5 px-4">Mã lớp & Học viên</th>
-                <th class="py-3.5 px-4">Gia sư</th>
-                <th class="py-3.5 px-4">Số buổi đã dạy</th>
-                <th class="py-3.5 px-4">Tổng học phí</th>
-                <th class="py-3.5 px-4">Lương gia sư</th>
-                <th class="py-3.5 px-4">Phí trung tâm (%)</th>
-                <th class="py-3.5 px-4">Trạng thái</th>
-                <th class="py-3.5 px-4 text-right">Thao tác</th>
-              </tr>
-            </thead>
-            <tbody id="finance-table-body" class="divide-y divide-slate-100 text-sm"></tbody>
-          </table>
-        </div>
-      </div>
-    </section>
-
-  </main>
-
-  <!-- MODAL: ADD / EDIT TUTOR -->
-  <div id="modal-tutor" class="fixed inset-0 bg-slate-900/50 backdrop-blur-xs z-50 hidden items-center justify-center p-4">
-    <div class="bg-white rounded-2xl max-w-lg w-full p-6 shadow-xl border border-slate-200 max-h-[90vh] overflow-y-auto">
-      <div class="flex items-center justify-between pb-3 border-b border-slate-100">
-        <h3 id="modal-tutor-title" class="text-lg font-bold text-slate-900">Thêm Gia sư mới</h3>
-        <button type="button" id="btn-close-tutor-modal" class="text-slate-400 hover:text-slate-600 text-xl leading-none">&times;</button>
-      </div>
-      <form id="form-tutor" class="space-y-4 mt-4">
-        <input type="hidden" id="tutor-id">
-        <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
-          <div>
-            <label class="block text-xs font-semibold text-slate-700 mb-1">Họ và tên *</label>
-            <input type="text" id="tutor-name" required placeholder="VD: Nguyễn Minh Khoa" class="w-full px-3 py-2 rounded-xl border border-slate-200 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500">
-          </div>
-          <div>
-            <label class="block text-xs font-semibold text-slate-700 mb-1">Số điện thoại *</label>
-            <input type="text" id="tutor-phone" required placeholder="VD: 0912 345 678" class="w-full px-3 py-2 rounded-xl border border-slate-200 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500">
-          </div>
-        </div>
-        <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
-          <div>
-            <label class="block text-xs font-semibold text-slate-700 mb-1">Môn dạy chính *</label>
-            <select id="tutor-subject" class="w-full px-3 py-2 rounded-xl border border-slate-200 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500">
-              <option value="Hóa học">Hóa học</option>
-              <option value="Tin học">Tin học / Lập trình</option>
-              <option value="Toán">Toán học</option>
-              <option value="Tiếng Anh">Tiếng Anh</option>
-              <option value="Vật lý">Vật lý</option>
-              <option value="Ngữ văn">Ngữ văn</option>
-            </select>
-          </div>
-          <div>
-            <label class="block text-xs font-semibold text-slate-700 mb-1">Trình độ / Đơn vị *</label>
-            <input type="text" id="tutor-university" required placeholder="VD: ĐH Sư phạm Huế - SP Tin học" class="w-full px-3 py-2 rounded-xl border border-slate-200 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500">
-          </div>
-        </div>
-        <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
-          <div>
-            <label class="block text-xs font-semibold text-slate-700 mb-1">Thù lao / buổi (VNĐ) *</label>
-            <input type="number" id="tutor-rate" required min="50000" step="10000" value="180000" class="w-full px-3 py-2 rounded-xl border border-slate-200 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500">
-          </div>
-          <div>
-            <label class="block text-xs font-semibold text-slate-700 mb-1">Khu vực dạy *</label>
-            <input type="text" id="tutor-area" required placeholder="VD: TP. Huế / Online" class="w-full px-3 py-2 rounded-xl border border-slate-200 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500">
-          </div>
-          <div>
-            <label class="block text-xs font-semibold text-slate-700 mb-1">Trạng thái</label>
-            <select id="tutor-status" class="w-full px-3 py-2 rounded-xl border border-slate-200 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500">
-              <option value="Sẵn sàng">Sẵn sàng</option>
-              <option value="Đang dạy">Đang dạy</option>
-              <option value="Tạm nghỉ">Tạm nghỉ</option>
-            </select>
-          </div>
-        </div>
-        <div>
-          <label class="block text-xs font-semibold text-slate-700 mb-1">Thế mạnh & Ghi chú chuyên môn</label>
-          <textarea id="tutor-bio" rows="2" placeholder="VD: Ôn thi HSG Hóa, Lập trình Python, C++, SQL cơ bản..." class="w-full px-3 py-2 rounded-xl border border-slate-200 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500"></textarea>
-        </div>
-        <div class="flex items-center justify-end gap-2 pt-3 border-t border-slate-100">
-          <button type="button" id="btn-cancel-tutor" class="px-4 py-2 rounded-xl text-sm font-medium text-slate-600 hover:bg-slate-100">Hủy</button>
-          <button type="submit" class="px-4 py-2 rounded-xl text-sm font-medium bg-indigo-600 text-white hover:bg-indigo-700">Lưu hồ sơ</button>
-        </div>
-      </form>
-    </div>
-  </div>
-
-  <!-- MODAL: ADD CLASS -->
-  <div id="modal-class" class="fixed inset-0 bg-slate-900/50 backdrop-blur-xs z-50 hidden items-center justify-center p-4">
-    <div class="bg-white rounded-2xl max-w-lg w-full p-6 shadow-xl border border-slate-200 max-h-[90vh] overflow-y-auto">
-      <div class="flex items-center justify-between pb-3 border-b border-slate-100">
-        <h3 class="text-lg font-bold text-slate-900">Tạo Lớp học mới</h3>
-        <button type="button" id="btn-close-class-modal" class="text-slate-400 hover:text-slate-600 text-xl leading-none">&times;</button>
-      </div>
-      <form id="form-class" class="space-y-4 mt-4">
-        <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
-          <div>
-            <label class="block text-xs font-semibold text-slate-700 mb-1">Tên học viên / Phụ huynh *</label>
-            <input type="text" id="class-student" required placeholder="VD: Em Trần Bảo Ngọc (PH: Chị Lan)" class="w-full px-3 py-2 rounded-xl border border-slate-200 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500">
-          </div>
-          <div>
-            <label class="block text-xs font-semibold text-slate-700 mb-1">Môn học & Khối lớp *</label>
-            <div class="flex gap-2">
-              <select id="class-subject" class="w-1/2 px-2.5 py-2 rounded-xl border border-slate-200 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500">
-                <option value="Hóa học">Hóa học</option>
-                <option value="Tin học">Tin học</option>
-                <option value="Toán">Toán</option>
-                <option value="Tiếng Anh">Tiếng Anh</option>
-                <option value="Vật lý">Vật lý</option>
+            <div class="md:col-span-3">
+              <label for="quick-search-subject" class="sr-only">Chọn môn học</label>
+              <select id="quick-search-subject" name="subject" class="hue-search-select">
+                <option value="">Tất cả môn học</option>
+                {% for subj in subject_list %}
+                  {% set s_val = subj.subject_id if subj is mapping and subj.subject_id is defined else (subj.subject_name if subj is mapping else subj) %}
+                  {% set s_label = subj.subject_name if subj is mapping and subj.subject_name is defined else (subj.name if subj is mapping and subj.name is defined else subj) %}
+                  <option value="{{ s_val }}" {% if request.args.get('subject') == (s_val | string) %}selected{% endif %}>
+                    {{ s_label }}
+                  </option>
+                {% endfor %}
               </select>
-              <input type="text" id="class-grade" required placeholder="Lớp 10, 12..." class="w-1/2 px-2.5 py-2 rounded-xl border border-slate-200 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500">
+            </div>
+
+            <div class="md:col-span-3">
+              <label for="quick-search-area" class="sr-only">Chọn khu vực tại Huế</label>
+              <select id="quick-search-area" name="area" class="hue-search-select">
+                <option value="">Tất cả khu vực Huế</option>
+                {% for area in area_list %}
+                  {% set a_val = area.area_id if area is mapping and area.area_id is defined else (area.area_name if area is mapping else area) %}
+                  {% set a_label = area.area_name if area is mapping and area.area_name is defined else (area.name if area is mapping and area.name is defined else area) %}
+                  <option value="{{ a_val }}" {% if request.args.get('area') == (a_val | string) %}selected{% endif %}>
+                    {{ a_label }}
+                  </option>
+                {% endfor %}
+              </select>
+            </div>
+
+            <div class="md:col-span-2">
+              <button type="submit" class="w-full py-2.5 px-4 rounded-xl bg-blue-700 hover:bg-blue-800 text-white text-sm font-semibold transition shadow-sm">
+                🔍 Tìm ngay
+              </button>
             </div>
           </div>
-        </div>
-        <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
-          <div>
-            <label class="block text-xs font-semibold text-slate-700 mb-1">Địa chỉ / Hình thức học *</label>
-            <input type="text" id="class-address" required placeholder="VD: Đường Nguyễn Huệ, TP. Huế" class="w-full px-3 py-2 rounded-xl border border-slate-200 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500">
-          </div>
-          <div>
-            <label class="block text-xs font-semibold text-slate-700 mb-1">Lịch học yêu cầu *</label>
-            <input type="text" id="class-schedule" required placeholder="VD: T3 - T5 - T7 (18:30 - 20:00)" class="w-full px-3 py-2 rounded-xl border border-slate-200 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500">
-          </div>
-        </div>
-        <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
-          <div>
-            <label class="block text-xs font-semibold text-slate-700 mb-1">Học phí / tháng (VNĐ) *</label>
-            <input type="number" id="class-fee" required min="200000" step="50000" value="1600000" class="w-full px-3 py-2 rounded-xl border border-slate-200 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500">
-          </div>
-          <div>
-            <label class="block text-xs font-semibold text-slate-700 mb-1">Số buổi / tháng *</label>
-            <input type="number" id="class-total-sessions" required min="4" max="30" value="8" class="w-full px-3 py-2 rounded-xl border border-slate-200 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500">
-          </div>
-          <div>
-            <label class="block text-xs font-semibold text-slate-700 mb-1">Phí trung tâm (%)</label>
-            <input type="number" id="class-commission" required min="0" max="50" value="20" class="w-full px-3 py-2 rounded-xl border border-slate-200 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500">
-          </div>
-        </div>
-        <div>
-          <label class="block text-xs font-semibold text-slate-700 mb-1">Chọn Gia sư phụ trách (Có thể để trống để ghép sau)</label>
-          <select id="class-tutor-select" class="w-full px-3 py-2 rounded-xl border border-slate-200 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500">
-            <option value="">-- Chờ ghép gia sư --</option>
-          </select>
-        </div>
-        <div class="flex items-center justify-end gap-2 pt-3 border-t border-slate-100">
-          <button type="button" id="btn-cancel-class" class="px-4 py-2 rounded-xl text-sm font-medium text-slate-600 hover:bg-slate-100">Hủy</button>
-          <button type="submit" class="px-4 py-2 rounded-xl text-sm font-medium bg-indigo-600 text-white hover:bg-indigo-700">Tạo lớp học</button>
-        </div>
-      </form>
-    </div>
-  </div>
-
-  <!-- MODAL: ASSIGN TUTOR TO CLASS -->
-  <div id="modal-assign" class="fixed inset-0 bg-slate-900/50 backdrop-blur-xs z-50 hidden items-center justify-center p-4">
-    <div class="bg-white rounded-2xl max-w-md w-full p-6 shadow-xl border border-slate-200">
-      <div class="flex items-center justify-between pb-3 border-b border-slate-100">
-        <h3 class="text-lg font-bold text-slate-900">Ghép Gia sư cho Lớp học</h3>
-        <button type="button" id="btn-close-assign-modal" class="text-slate-400 hover:text-slate-600 text-xl leading-none">&times;</button>
+        </form>
       </div>
-      <div class="mt-4 space-y-4">
-        <input type="hidden" id="assign-class-id">
-        <div id="assign-class-info" class="p-3.5 rounded-xl bg-slate-50 border border-slate-200 text-xs space-y-1"></div>
-        <div>
-          <label class="block text-xs font-semibold text-slate-700 mb-1.5">Chọn gia sư phù hợp (Ưu tiên cùng bộ môn)</label>
-          <select id="assign-tutor-dropdown" class="w-full px-3 py-2.5 rounded-xl border border-slate-200 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500"></select>
+    </section>
+
+    <!-- 2. CHỈ SỐ TỔNG QUAN (KPI ROW) -->
+    <section class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4" aria-label="Thống kê hệ thống">
+      <div class="kpi-card">
+        <div class="flex items-center justify-between">
+          <span class="text-xs font-semibold uppercase tracking-wider text-slate-500">Gia sư xác thực</span>
+          <span class="w-8 h-8 rounded-lg bg-indigo-50 text-indigo-600 flex items-center justify-center font-bold text-xs">GS</span>
         </div>
-        <div class="flex items-center justify-end gap-2 pt-3 border-t border-slate-100">
-          <button type="button" id="btn-cancel-assign" class="px-4 py-2 rounded-xl text-sm font-medium text-slate-600 hover:bg-slate-100">Đóng</button>
-          <button type="button" id="btn-confirm-assign" class="px-4 py-2 rounded-xl text-sm font-medium bg-indigo-600 text-white hover:bg-indigo-700">Xác nhận ghép lớp</button>
-        </div>
+        <p class="text-2xl font-bold text-slate-900 mt-2">{{ kpi.total_tutors | default(tutor_list | length or '120+') }}</p>
+        <p class="text-xs text-emerald-600 mt-1">Đã duyệt thẻ sinh viên ĐH Huế</p>
       </div>
-    </div>
-  </div>
 
-  <!-- MODAL: ADD SCHEDULE SESSION -->
-  <div id="modal-session" class="fixed inset-0 bg-slate-900/50 backdrop-blur-xs z-50 hidden items-center justify-center p-4">
-    <div class="bg-white rounded-2xl max-w-md w-full p-6 shadow-xl border border-slate-200">
-      <div class="flex items-center justify-between pb-3 border-b border-slate-100">
-        <h3 class="text-lg font-bold text-slate-900">Thêm Ca dạy vào Thời khóa biểu</h3>
-        <button type="button" id="btn-close-session-modal" class="text-slate-400 hover:text-slate-600 text-xl leading-none">&times;</button>
+      <div class="kpi-card">
+        <div class="flex items-center justify-between">
+          <span class="text-xs font-semibold uppercase tracking-wider text-slate-500">Lớp đang chờ ghép</span>
+          <span class="w-8 h-8 rounded-lg bg-amber-50 text-amber-600 flex items-center justify-center font-bold text-xs">LH</span>
+        </div>
+        <p class="text-2xl font-bold text-slate-900 mt-2">{{ kpi.waiting_classes | default(class_list | length or '25+') }}</p>
+        <p class="text-xs text-amber-600 mt-1">Cập nhật liên tục tại TP. Huế</p>
       </div>
-      <form id="form-session" class="space-y-4 mt-4">
+
+      <div class="kpi-card">
+        <div class="flex items-center justify-between">
+          <span class="text-xs font-semibold uppercase tracking-wider text-slate-500">Khu vực hỗ trợ</span>
+          <span class="w-8 h-8 rounded-lg bg-sky-50 text-sky-600 flex items-center justify-center font-bold text-xs">KV</span>
+        </div>
+        <p class="text-2xl font-bold text-slate-900 mt-2">{{ area_list | length }} khu vực</p>
+        <p class="text-xs text-sky-600 mt-1">Ghép lớp ưu tiên bán kính 3–5 km</p>
+      </div>
+
+      <div class="kpi-card">
+        <div class="flex items-center justify-between">
+          <span class="text-xs font-semibold uppercase tracking-wider text-slate-500">Môn học đa dạng</span>
+          <span class="w-8 h-8 rounded-lg bg-emerald-50 text-emerald-600 flex items-center justify-center font-bold text-xs">MH</span>
+        </div>
+        <p class="text-2xl font-bold text-slate-900 mt-2">{{ subject_list | length }} môn</p>
+        <p class="text-xs text-slate-500 mt-1">Tiểu học, THCS, THPT &amp; Ôn thi</p>
+      </div>
+    </section>
+
+    <!-- 3. DANH SÁCH GIA SƯ TIÊU BIỂU -->
+    <section class="space-y-4">
+      <div class="flex flex-col sm:flex-row sm:items-end justify-between gap-2">
         <div>
-          <label class="block text-xs font-semibold text-slate-700 mb-1">Chọn Lớp học *</label>
-          <select id="session-class-id" required class="w-full px-3 py-2 rounded-xl border border-slate-200 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500"></select>
+          <h2 class="text-xl font-bold text-slate-900">Gia sư tiêu biểu tại Huế</h2>
+          <p class="text-sm text-slate-500">Sinh viên ưu tú từ các trường thành viên Đại học Huế đã xác thực hồ sơ</p>
         </div>
-        <div class="grid grid-cols-2 gap-3">
-          <div>
-            <label class="block text-xs font-semibold text-slate-700 mb-1">Thứ trong tuần *</label>
-            <select id="session-day" class="w-full px-3 py-2 rounded-xl border border-slate-200 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500">
-              <option value="Thứ 2">Thứ 2</option>
-              <option value="Thứ 3">Thứ 3</option>
-              <option value="Thứ 4">Thứ 4</option>
-              <option value="Thứ 5">Thứ 5</option>
-              <option value="Thứ 6">Thứ 6</option>
-              <option value="Thứ 7">Thứ 7</option>
-              <option value="Chủ nhật">Chủ nhật</option>
-            </select>
-          </div>
-          <div>
-            <label class="block text-xs font-semibold text-slate-700 mb-1">Khung giờ *</label>
-            <input type="text" id="session-time" required placeholder="VD: 18:30 - 20:00" value="18:30 - 20:00" class="w-full px-3 py-2 rounded-xl border border-slate-200 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500">
-          </div>
+        <a href="/tutors" class="text-sm font-semibold text-blue-700 hover:text-blue-800">
+          Xem tất cả gia sư →
+        </a>
+      </div>
+
+      {% if tutor_list %}
+        <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+          {% for tutor in tutor_list %}
+            {% set t_id = tutor.tutor_id if tutor.tutor_id is defined else tutor.id %}
+            {% set t_name = tutor.full_name if tutor.full_name is defined else tutor.name %}
+            {% set t_uni = tutor.university_name if tutor.university_name is defined else tutor.university %}
+            {% set t_subj = tutor.subject_name if tutor.subject_name is defined else tutor.subject %}
+            {% set t_area = tutor.area_name if tutor.area_name is defined else (tutor.area | default(tutor.district | default('TP. Huế'))) %}
+            {% set t_rate = tutor.hourly_rate if tutor.hourly_rate is defined else tutor.rate %}
+            {% set t_verified = (tutor.verify_status == 'VERIFIED') or tutor.is_verified %}
+            <article class="tutor-card">
+              <div>
+                <div class="flex items-start justify-between gap-3">
+                  <div class="flex items-center gap-3">
+                    <div class="w-11 h-11 rounded-xl bg-gradient-to-br from-blue-700 to-teal-600 text-white font-bold flex items-center justify-center shrink-0">
+                      {{ (t_name or 'GS')[:1] | upper }}
+                    </div>
+                    <div>
+                      <h3 class="font-bold text-slate-900 leading-snug">{{ t_name }}</h3>
+                      <p class="text-xs text-slate-500">{{ t_uni or 'Đại học Huế' }}</p>
+                    </div>
+                  </div>
+                  <span class="badge badge-warning">★ {{ tutor.rating | default('5.0') }}</span>
+                </div>
+
+                <div class="flex flex-wrap gap-1.5 mt-3">
+                  <span class="badge badge-primary">📘 {{ t_subj }}</span>
+                  <span class="badge badge-secondary">📍 {{ t_area }}</span>
+                  {% if t_verified %}
+                    <span class="badge badge-success">✓ Đã xác thực SV</span>
+                  {% endif %}
+                </div>
+
+                {% if tutor.bio %}
+                  <p class="text-xs text-slate-600 mt-3 leading-relaxed">{{ tutor.bio }}</p>
+                {% endif %}
+              </div>
+
+              <div class="mt-4 pt-3 border-t border-slate-100 flex items-center justify-between">
+                <div class="text-sm font-bold text-blue-700">
+                  {{ "{:,.0f}".format(t_rate | float) if t_rate else '150,000' }} ₫<span class="text-xs font-normal text-slate-500">/buổi</span>
+                </div>
+                <a href="/tutors/{{ t_id }}" class="text-xs font-semibold text-blue-700 hover:underline">
+                  Xem hồ sơ →
+                </a>
+              </div>
+            </article>
+          {% endfor %}
         </div>
+      {% else %}
+        <div class="card text-center py-8">
+          <p class="text-sm text-slate-500">Chưa có dữ liệu gia sư tiêu biểu. Bạn có thể tìm kiếm trong danh sách gia sư toàn thành phố.</p>
+          <a href="/tutors" class="btn btn-primary mt-3">Khám phá Gia sư Huế</a>
+        </div>
+      {% endif %}
+    </section>
+
+    <!-- 4. DANH SÁCH LỚP MỚI ĐĂNG -->
+    <section class="space-y-4">
+      <div class="flex flex-col sm:flex-row sm:items-end justify-between gap-2">
         <div>
-          <label class="block text-xs font-semibold text-slate-700 mb-1">Chủ đề / Nội dung bài dạy *</label>
-          <input type="text" id="session-topic" required placeholder="VD: Chuyên đề Este - Lipit / Thuật toán Sắp xếp" class="w-full px-3 py-2 rounded-xl border border-slate-200 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500">
+          <h2 class="text-xl font-bold text-slate-900">Lớp mới đăng tìm gia sư</h2>
+          <p class="text-sm text-slate-500">Các lớp học vừa được phụ huynh tại Huế đăng tải và đang chờ nhận lớp</p>
         </div>
-        <div class="flex items-center justify-end gap-2 pt-3 border-t border-slate-100">
-          <button type="button" id="btn-cancel-session" class="px-4 py-2 rounded-xl text-sm font-medium text-slate-600 hover:bg-slate-100">Hủy</button>
-          <button type="submit" class="px-4 py-2 rounded-xl text-sm font-medium bg-indigo-600 text-white hover:bg-indigo-700">Lưu ca dạy</button>
+        <a href="/classes" class="text-sm font-semibold text-blue-700 hover:text-blue-800">
+          Xem tất cả lớp học →
+        </a>
+      </div>
+
+      {% if class_list %}
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+          {% for cls in class_list %}
+            {% set c_id = cls.class_id if cls.class_id is defined else cls.id %}
+            {% set c_subj = cls.subject_name if cls.subject_name is defined else cls.subject %}
+            {% set c_area = cls.area_name if cls.area_name is defined else cls.address %}
+            {% set c_sched = cls.schedule_text if cls.schedule_text is defined else cls.schedule %}
+            {% set c_fee = cls.monthly_fee if cls.monthly_fee is defined else cls.fee %}
+            <article class="class-card">
+              <div>
+                <div class="flex items-start justify-between gap-3">
+                  <div>
+                    <span class="badge badge-primary">Mã lớp #{{ c_id }}</span>
+                    <h3 class="font-bold text-base text-slate-900 mt-1.5">
+                      {{ c_subj }} — {{ cls.grade }}
+                    </h3>
+                  </div>
+                  <span class="badge badge-warning">{{ cls.status | default('Chờ ghép') }}</span>
+                </div>
+
+                <ul class="mt-3 space-y-1.5 text-xs text-slate-600">
+                  <li>📍 <strong>Khu vực:</strong> {{ c_area }}</li>
+                  <li>🕒 <strong>Lịch học:</strong> {{ c_sched }}</li>
+                  <li>📚 <strong>Số buổi:</strong> {{ cls.total_sessions | default(8) }} buổi/tháng</li>
+                </ul>
+              </div>
+
+              <div class="mt-4 pt-3 border-t border-slate-100 flex items-center justify-between">
+                <div class="text-sm font-bold text-emerald-700">
+                  {{ "{:,.0f}".format(c_fee | float) if c_fee else '1,400,000' }} ₫<span class="text-xs font-normal text-slate-500">/tháng</span>
+                </div>
+                <a href="/classes/{{ c_id }}" class="btn btn-outline py-1.5 px-3 text-xs">
+                  Xem &amp; Ứng tuyển
+                </a>
+              </div>
+            </article>
+          {% endfor %}
         </div>
-      </form>
-    </div>
+      {% else %}
+        <div class="card text-center py-8">
+          <p class="text-sm text-slate-500">Hiện chưa có lớp mới đăng. Phụ huynh có thể đăng tin tìm gia sư ngay.</p>
+          <div class="flex justify-center gap-2 mt-3">
+            <a href="/classes" class="btn btn-outline">Xem danh sách lớp</a>
+            <a href="/parent/post-class" class="btn btn-primary">Đăng tin tìm gia sư</a>
+          </div>
+        </div>
+      {% endif %}
+    </section>
   </div>
-
-  <!-- TOAST NOTIFICATION -->
-  <div id="toast-container" class="fixed bottom-5 right-5 z-50 flex flex-col gap-2 pointer-events-none"></div>
-
-  <script src="../static/js/index.js"></script>
-  <script src="../static/js/main.js"></script>
-</body>
-</html>
-
+{% endblock %}

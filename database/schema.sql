@@ -1,164 +1,172 @@
+﻿-- ============================================================================
+-- HUEUNI - NEN TANG QUAN LY VA KET NOI GIA SU TAI HUE
+-- SCRUM-59: CHUAN HOA LUOC DO CO SO DU LIEU (SQLITE 3)
+-- Quy uoc: 100% snake_case, loai bo cot trung lap, bat PRAGMA foreign_keys = ON
 -- ============================================================================
--- HUEUNI - NỀN TẢNG QUẢN LÝ VÀ KẾT NỐI GIA SƯ TẠI HUẾ
--- THIẾT KẾ CƠ SỞ DỮ LIỆU CHUẨN NGHỆP VỤ (DATABASE SCHEMA & SAMPLE DATA)
--- Nhóm 23 - Nhập môn Công nghệ Phần mềm
--- ============================================================================
 
-CREATE DATABASE IF NOT EXISTS HueUni_TutorDB CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
-USE HueUni_TutorDB;
--- . Các bảng danh mục dùng chung
+PRAGMA foreign_keys = ON;
 
-CREATE TABLE IF NOT EXISTS universities (
-    university_id INT PRIMARY KEY AUTO_INCREMENT,
-    university_name VARCHAR(150) NOT NULL UNIQUE
+DROP TABLE IF EXISTS feedbacks;
+DROP TABLE IF EXISTS reviews;
+DROP TABLE IF EXISTS lessons;
+DROP TABLE IF EXISTS class_applications;
+DROP TABLE IF EXISTS classes;
+DROP TABLE IF EXISTS tutor_profiles;
+DROP TABLE IF EXISTS users;
+DROP TABLE IF EXISTS subjects;
+DROP TABLE IF EXISTS areas;
+DROP TABLE IF EXISTS universities;
+
+-- 1. Danh muc Truong Dai hoc thanh vien tai Hue
+CREATE TABLE universities (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    code TEXT UNIQUE,
+    name TEXT NOT NULL UNIQUE,
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
 );
 
-CREATE TABLE IF NOT EXISTS areas (
-    area_id INT PRIMARY KEY AUTO_INCREMENT,
-    area_name VARCHAR(100) NOT NULL UNIQUE
+-- 2. Danh muc Khu vuc / Phuong / Quan tai TP. Hue
+CREATE TABLE areas (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    name TEXT NOT NULL UNIQUE,
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
 );
 
-CREATE TABLE IF NOT EXISTS subjects (
-    subject_id INT PRIMARY KEY AUTO_INCREMENT,
-    subject_name VARCHAR(100) NOT NULL,
-    education_level VARCHAR(50) NOT NULL,
-    UNIQUE (subject_name, education_level)
-);
-
--- 1. Bảng Người dùng (Users: Admin, Phụ huynh, Gia sư)
-CREATE TABLE IF NOT EXISTS Users (
-    user_id INT PRIMARY KEY AUTO_INCREMENT,
-    username VARCHAR(50) UNIQUE NOT NULL,
-    password_hash VARCHAR(255) NOT NULL,
-    full_name VARCHAR(100) NOT NULL,
-    email VARCHAR(100) NOT NULL,
-    phone VARCHAR(20) NOT NULL,
-    role ENUM('ADMIN', 'PARENTS', 'TUTOR') NOT NULL DEFAULT 'PARENTS',
-    is_verified BOOLEAN DEFAULT FALSE,
+-- 3. Danh muc Mon hoc & Cap hoc
+CREATE TABLE subjects (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    name TEXT NOT NULL,
+    education_level TEXT NOT NULL,
     created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
-    CONSTRAINT uq_users_email UNIQUE (email),
-    CONSTRAINT uq_users_phone UNIQUE (phone)
+    UNIQUE (name, education_level)
 );
 
+-- 4. Bang Tai khoan Nguoi dung (Admin, Phu huynh, Gia su)
+CREATE TABLE users (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    username TEXT NOT NULL UNIQUE,
+    password_hash TEXT NOT NULL,
+    full_name TEXT NOT NULL,
+    email TEXT NOT NULL UNIQUE,
+    phone TEXT NOT NULL UNIQUE,
+    role TEXT NOT NULL DEFAULT 'PARENT' CHECK (role IN ('ADMIN', 'PARENT', 'TUTOR')),
+    avatar_url TEXT DEFAULT 'static/img/default-avatar.png',
+    is_verified INTEGER NOT NULL DEFAULT 0 CHECK (is_verified IN (0, 1)),
+    is_active INTEGER NOT NULL DEFAULT 1 CHECK (is_active IN (0, 1)),
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+);
 
--- 2. Bảng Hồ sơ Gia sư Sinh viên (Tutor Profiles)
-CREATE TABLE IF NOT EXISTS Tutor_Profiles (
-    tutor_id INT PRIMARY KEY AUTO_INCREMENT,
-    user_id INT NOT NULL,
-    university_id INT NULL,
-    area_id INT NULL,
-    subject_id INT NULL,
-    university VARCHAR(150) NOT NULL,
-    student_card_id VARCHAR(50) NOT NULL,
-    student_card_image VARCHAR(255),
-    verify_status ENUM('PENDING', 'VERIFIED', 'REJECTED') NOT NULL DEFAULT 'PENDING',
-    subject VARCHAR(100) NOT NULL,
-    district VARCHAR(100) NOT NULL,
-    latitude DECIMAL(10, 8),
-    longitude DECIMAL(11, 8),
-    hourly_rate DECIMAL(10, 2) NOT NULL DEFAULT 150000.00,
-    status ENUM('Sẵn sàng', 'Đang dạy', 'Tạm nghỉ') DEFAULT 'Sẵn sàng',
-    rating DECIMAL(2, 1) DEFAULT 5.0,
+-- 5. Bang Ho so Gia su Sinh vien (da loai bo cot chu trung lap university, subject, district)
+CREATE TABLE tutor_profiles (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    user_id INTEGER NOT NULL UNIQUE,
+    university_id INTEGER,
+    area_id INTEGER,
+    subject_id INTEGER,
+    student_card_id TEXT NOT NULL UNIQUE,
+    student_card_image TEXT,
+    verify_status TEXT NOT NULL DEFAULT 'PENDING'
+        CHECK (verify_status IN ('PENDING', 'VERIFIED', 'REJECTED')),
+    latitude REAL,
+    longitude REAL,
+    hourly_rate REAL NOT NULL DEFAULT 150000.0 CHECK (hourly_rate >= 0),
+    availability_status TEXT NOT NULL DEFAULT 'AVAILABLE'
+        CHECK (availability_status IN ('AVAILABLE', 'TEACHING', 'PAUSED')),
+    rating REAL NOT NULL DEFAULT 5.0 CHECK (rating BETWEEN 0 AND 5),
     bio TEXT,
-    CONSTRAINT fk_tutor_user
-    FOREIGN KEY (user_id) REFERENCES Users(user_id)
-    ON DELETE CASCADE,
-
-CONSTRAINT fk_tutor_university
-    FOREIGN KEY (university_id) REFERENCES universities(university_id)
-    ON DELETE RESTRICT,
-
-CONSTRAINT fk_tutor_area
-    FOREIGN KEY (area_id) REFERENCES areas(area_id)
-    ON DELETE RESTRICT,
-
-CONSTRAINT fk_tutor_subject
-    FOREIGN KEY (subject_id) REFERENCES subjects(subject_id)
-    ON DELETE RESTRICT
-);
-
--- Tạo Index tăng tốc truy vấn tìm kiếm & ghép lớp theo môn học và địa bàn
-CREATE INDEX idx_subject_district ON Tutor_Profiles(subject, district);
-CREATE INDEX idx_gps_coords ON Tutor_Profiles(latitude, longitude);
-
--- 3. Bảng Lớp học & Yêu cầu gia sư (Classes)
-CREATE TABLE IF NOT EXISTS Classes (
-    class_id INT PRIMARY KEY AUTO_INCREMENT,
-    parent_id INT NOT NULL,
-    tutor_id INT NULL,
-    subject VARCHAR(100) NOT NULL,
-    grade VARCHAR(50) NOT NULL,
-    address VARCHAR(255) NOT NULL,
-    schedule_text VARCHAR(100) NOT NULL,
-    monthly_fee DECIMAL(10, 2) NOT NULL,
-    total_sessions INT NOT NULL DEFAULT 8,
-    completed_sessions INT NOT NULL DEFAULT 0,
-    commission_rate INT NOT NULL DEFAULT 20,
-    status ENUM('Chờ ghép', 'Đang học', 'Hoàn thành') DEFAULT 'Chờ ghép',
-    payment_status ENUM('Chưa thu', 'Đã thanh toán') DEFAULT 'Chưa thu',
     created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
-        CONSTRAINT fk_class_parent
-        FOREIGN KEY (parent_id) REFERENCES Users(user_id)
-        ON DELETE RESTRICT,
-
-    CONSTRAINT fk_class_tutor
-        FOREIGN KEY (tutor_id) REFERENCES Tutor_Profiles(tutor_id)
-        ON DELETE RESTRICT
+    FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE,
+    FOREIGN KEY (university_id) REFERENCES universities(id) ON DELETE RESTRICT,
+    FOREIGN KEY (area_id) REFERENCES areas(id) ON DELETE RESTRICT,
+    FOREIGN KEY (subject_id) REFERENCES subjects(id) ON DELETE RESTRICT
 );
 
--- 4. Bảng Lịch dạy, Điểm danh & Sổ liên lạc điện tử (Lessons)
-CREATE TABLE IF NOT EXISTS Lessons (
-    lesson_id INT PRIMARY KEY AUTO_INCREMENT,
-    class_id INT NOT NULL,
+-- 6. Bang Lop hoc & Yeu cau tim gia su
+CREATE TABLE classes (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    parent_id INTEGER NOT NULL,
+    tutor_id INTEGER,
+    subject_id INTEGER NOT NULL,
+    area_id INTEGER NOT NULL,
+    grade TEXT NOT NULL,
+    address TEXT NOT NULL,
+    schedule_text TEXT NOT NULL,
+    monthly_fee REAL NOT NULL CHECK (monthly_fee >= 0),
+    total_sessions INTEGER NOT NULL DEFAULT 8 CHECK (total_sessions > 0),
+    completed_sessions INTEGER NOT NULL DEFAULT 0 CHECK (completed_sessions >= 0),
+    commission_rate INTEGER NOT NULL DEFAULT 20 CHECK (commission_rate BETWEEN 0 AND 100),
+    status TEXT NOT NULL DEFAULT 'OPEN'
+        CHECK (status IN ('OPEN', 'MATCHED', 'IN_PROGRESS', 'COMPLETED', 'CANCELLED')),
+    payment_status TEXT NOT NULL DEFAULT 'UNPAID'
+        CHECK (payment_status IN ('UNPAID', 'PAID')),
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    FOREIGN KEY (parent_id) REFERENCES users(id) ON DELETE RESTRICT,
+    FOREIGN KEY (tutor_id) REFERENCES tutor_profiles(id) ON DELETE SET NULL,
+    FOREIGN KEY (subject_id) REFERENCES subjects(id) ON DELETE RESTRICT,
+    FOREIGN KEY (area_id) REFERENCES areas(id) ON DELETE RESTRICT
+);
+
+-- 7. Bang Don ung tuyen nhan lop cua Gia su (Bo sung theo SCRUM-59)
+CREATE TABLE class_applications (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    class_id INTEGER NOT NULL,
+    tutor_id INTEGER NOT NULL,
+    message TEXT,
+    proposed_rate REAL CHECK (proposed_rate IS NULL OR proposed_rate >= 0),
+    status TEXT NOT NULL DEFAULT 'PENDING'
+        CHECK (status IN ('PENDING', 'ACCEPTED', 'REJECTED', 'WITHDRAWN')),
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    UNIQUE (class_id, tutor_id),
+    FOREIGN KEY (class_id) REFERENCES classes(id) ON DELETE CASCADE,
+    FOREIGN KEY (tutor_id) REFERENCES tutor_profiles(id) ON DELETE CASCADE
+);
+
+-- 8. Bang Lich day, Diem danh & So lien lac dien tu
+CREATE TABLE lessons (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    class_id INTEGER NOT NULL,
     lesson_date DATE NOT NULL,
-    time_slot VARCHAR(50) NOT NULL,
-    topic VARCHAR(255) NOT NULL,
+    time_slot TEXT NOT NULL,
+    topic TEXT NOT NULL,
     progress_note TEXT,
-    status ENUM('Scheduled', 'Completed', 'Cancelled') DEFAULT 'Scheduled',
-    CONSTRAINT fk_lesson_class
-    FOREIGN KEY (class_id) REFERENCES Classes(class_id)
-    ON DELETE CASCADE
-);
-
--- 5. Bảng Đánh giá & Nhận xét gia sư (Reviews)
-CREATE TABLE IF NOT EXISTS Reviews (
-    review_id INT PRIMARY KEY AUTO_INCREMENT,
-    lesson_id INT NOT NULL,
-    parent_id INT NOT NULL,
-    tutor_id INT NOT NULL,
-    rating INT CHECK (rating BETWEEN 1 AND 5),
-    feedback TEXT,
+    status TEXT NOT NULL DEFAULT 'SCHEDULED'
+        CHECK (status IN ('SCHEDULED', 'COMPLETED', 'CANCELLED')),
     created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
-    CONSTRAINT fk_review_lesson
-    FOREIGN KEY (lesson_id) REFERENCES Lessons(lesson_id)
-    ON DELETE RESTRICT,
-
-CONSTRAINT fk_review_parent
-    FOREIGN KEY (parent_id) REFERENCES Users(user_id)
-    ON DELETE RESTRICT,
-
-CONSTRAINT fk_review_tutor
-    FOREIGN KEY (tutor_id) REFERENCES Tutor_Profiles(tutor_id)
-    ON DELETE RESTRICT
+    FOREIGN KEY (class_id) REFERENCES classes(id) ON DELETE CASCADE
 );
 
--- ============================================================================
--- DỮ LIỆU MẪU BAN ĐẦU (SEED DATA FOR TESTING)
--- ============================================================================
+-- 9. Bang Danh gia & Nhan xet gia su
+CREATE TABLE reviews (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    lesson_id INTEGER NOT NULL,
+    parent_id INTEGER NOT NULL,
+    tutor_id INTEGER NOT NULL,
+    rating INTEGER NOT NULL CHECK (rating BETWEEN 1 AND 5),
+    comment TEXT,
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    FOREIGN KEY (lesson_id) REFERENCES lessons(id) ON DELETE RESTRICT,
+    FOREIGN KEY (parent_id) REFERENCES users(id) ON DELETE RESTRICT,
+    FOREIGN KEY (tutor_id) REFERENCES tutor_profiles(id) ON DELETE RESTRICT
+);
 
--- Thêm người dùng mẫu
-INSERT INTO Users (username, password_hash, full_name, email, phone, role, is_verified) VALUES
-('admin_hueuni', '8c6976e5b5410415bde908bd4dee15dfb167a9c873fc4bb8a81f6f2ab448a918', 'Trương Quang Huy', 'admin@hueuni.edu.vn', '0234 382 6868', 'ADMIN', TRUE),
-('giasu_hiep', '8c6976e5b5410415bde908bd4dee15dfb167a9c873fc4bb8a81f6f2ab448a918', 'Mai Nguyễn Hào Hiệp', 'lan.nguyen@gmail.com', '0912345678', 'TUTOR', TRUE),
-('giasu_dung', '8c6976e5b5410415bde908bd4dee15dfb167a9c873fc4bb8a81f6f2ab448a918', 'Đặng Quốc Dũng', 'dung.dq@husc.edu.vn', '0918246810', 'TUTOR', TRUE),
-('giasu_quang', '8c6976e5b5410415bde908bd4dee15dfb167a9c873fc4bb8a81f6f2ab448a918', 'Lê Hoàng Bảo Trâm', 'tram.lhb@husc.edu.vn', '0905312489', 'TUTOR', TRUE);
+-- 10. Bang Phan hoi & Lien he he thong (Bo sung theo SCRUM-59, noi voi contact_api.py)
+CREATE TABLE feedbacks (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    user_id INTEGER,
+    sender_name TEXT NOT NULL,
+    sender_email TEXT NOT NULL,
+    subject TEXT NOT NULL,
+    message TEXT NOT NULL,
+    status TEXT NOT NULL DEFAULT 'NEW'
+        CHECK (status IN ('NEW', 'READ', 'RESOLVED')),
+    admin_reply TEXT,
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE SET NULL
+);
 
--- Thêm hồ sơ gia sư mẫu (kèm tọa độ GPS tại TP. Huế)
-INSERT INTO Tutor_Profiles (user_id, university, student_card_id, subject, district, latitude, longitude, hourly_rate, status, rating, bio) VALUES
-(3, 'ĐH Sư phạm - ĐHH', '22T1020456', 'Hóa học', 'Phú Hội', 16.46780000, 107.59050000, 200000.00, 'Đang dạy', 5.0, 'Chuyên ôn thi HSG Hóa THPT và lấy gốc kiến thức.'),
-(4, 'ĐH Sư phạm - Khoa Tin học', '23T1020891', 'Tin học', 'Vĩnh Ninh', 16.46210000, 107.58560000, 190000.00, 'Đang dạy', 4.9, 'Lập trình Python, C++, SQL và thiết kế Web HTML/CSS.');
-
--- Thêm lớp học mẫu
-INSERT INTO Classes (parent_id, tutor_id, subject, grade, address, schedule_text, monthly_fee, total_sessions, completed_sessions, status, payment_status) VALUES
-(2, 1, 'Hóa học', 'Lớp 11', '42 Nguyễn Huệ, TP. Huế', 'Thứ 3 - Thứ 5 (18:30 - 20:00)', 1600000.00, 8, 6, 'Đang học', 'Đã thanh toán'),
-(2, 2, 'Tin học', 'Lớp 10 Chuyên', '18 Lê Lợi, TP. Huế', 'Thứ 4 - Thứ 7 (19:00 - 20:30)', 1520000.00, 8, 5, 'Đang học', 'Chưa thu');
+-- Chi muc (Indexes) tang toc truy van tim kiem & ghep lop
+CREATE INDEX idx_tutor_filters ON tutor_profiles(university_id, subject_id, area_id, verify_status);
+CREATE INDEX idx_tutor_gps ON tutor_profiles(latitude, longitude);
+CREATE INDEX idx_classes_filters ON classes(status, subject_id, area_id);
+CREATE INDEX idx_applications_class ON class_applications(class_id, status);
+CREATE INDEX idx_lessons_class_date ON lessons(class_id, lesson_date);

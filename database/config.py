@@ -1,4 +1,4 @@
-﻿import os
+import os
 from pathlib import Path
 from dotenv import load_dotenv
 
@@ -12,7 +12,7 @@ DB_CONFIG = {
     "port": int(os.getenv("DB_PORT", "3306")),
     "user": os.getenv("DB_USER", "root"),
     "password": os.getenv("DB_PASSWORD", ""),
-    "database": os.getenv("DB_NAME", "quan_ly_gia_su_hue"),
+    "database": os.getenv("DB_NAME", "hueuni_tutordb"),
     "charset": "utf8mb4",
     "use_unicode": True,
 }

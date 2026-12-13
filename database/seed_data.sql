@@ -4,10 +4,12 @@
 -- MySQL 8.0
 -- ==========================================
 
+USE hueuni_tutordb;
+
 -- 1. DANH MUC TRUONG DAI HOC
 INSERT INTO universities (id, code, name) VALUES
-(1, 'HUSC', 'Trường Đại học Sư phạm - Đại học Huế'),
-(2, 'HUS', 'Trường Đại học Khoa học - Đại học Huế'),
+(1, 'HUSC', 'Trường Đại học Khoa học - Đại học Huế'),
+(2, 'HUCE', 'Trường Đại học Sư phạm - Đại học Huế'),
 (3, 'HCE', 'Trường Đại học Kinh tế - Đại học Huế'),
 (4, 'HUFL', 'Trường Đại học Ngoại ngữ - Đại học Huế'),
 (5, 'HUEM', 'Trường Đại học Y - Dược - Đại học Huế'),

@@ -1,93 +1,73 @@
+﻿
+import re
 
-import os
-import sqlite3
+import mysql.connector
+from mysql.connector import Error
 
-# Đường dẫn database/uniconnect.db
-BASE_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-DB_PATH = os.path.join(BASE_DIR, "database", "uniconnect.db")
+from database.config import DB_CONFIG, BASE_DIR
 
 
 def get_db_connection():
-    """Tạo kết nối SQLite."""
-    os.makedirs(os.path.dirname(DB_PATH), exist_ok=True)
-
-    conn = sqlite3.connect(DB_PATH, timeout=10)
-    conn.row_factory = sqlite3.Row
-    conn.execute("PRAGMA foreign_keys = ON")
-
-    return conn
+    """Tạo kết nối đến database MySQL của dự án."""
+    try:
+        return mysql.connector.connect(**DB_CONFIG)
+    except Error as error:
+        raise RuntimeError(
+            f"Không thể kết nối MySQL: {error}"
+        ) from error
 
 
 def init_db():
-    """Khởi tạo các bảng cần thiết cho hệ thống."""
+    """Khởi tạo database và các bảng từ schema.sql."""
 
-    conn = get_db_connection()
+    schema_file = BASE_DIR / "database" / "schema.sql"
+
+    if not schema_file.exists():
+        raise FileNotFoundError(
+            f"Không tìm thấy file: {schema_file}"
+        )
+
+    # utf-8-sig tự loại bỏ BOM nếu file có ký tự này.
+    schema_sql = schema_file.read_text(encoding="utf-8-sig")
+
+    # Loại bỏ các dòng chú thích SQL bắt đầu bằng --
+    schema_sql = re.sub(
+        r"(?m)^\s*--.*$",
+        "",
+        schema_sql
+    )
+
+    # Kết nối MySQL Server, không chọn database cụ thể.
+    server_config = DB_CONFIG.copy()
+    server_config.pop("database", None)
+
+    conn = None
+    cursor = None
 
     try:
-        conn.executescript("""
-            CREATE TABLE IF NOT EXISTS Users (
-                user_id INTEGER PRIMARY KEY AUTOINCREMENT,
-                username TEXT NOT NULL UNIQUE,
-                password_hash TEXT NOT NULL,
-                full_name TEXT NOT NULL,
-                email TEXT NOT NULL UNIQUE,
-                phone TEXT NOT NULL UNIQUE,
-                role TEXT NOT NULL,
-                university TEXT,
-                student_id TEXT,
-                is_verified INTEGER DEFAULT 0,
-                is_active INTEGER DEFAULT 1,
-                created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
-            );
+        conn = mysql.connector.connect(**server_config)
+        cursor = conn.cursor()
 
-            CREATE TABLE IF NOT EXISTS Tutor_Profiles (
-                tutor_id INTEGER PRIMARY KEY AUTOINCREMENT,
-                user_id INTEGER NOT NULL UNIQUE,
-                university TEXT,
-                student_card_id TEXT,
-                subject TEXT,
-                district TEXT,
-                latitude REAL,
-                longitude REAL,
-                hourly_rate REAL,
-                status TEXT,
-                rating REAL DEFAULT 0,
-                bio TEXT,
-                FOREIGN KEY (user_id) REFERENCES Users(user_id)
-                    ON DELETE CASCADE
-            );
+        statements = [
+            statement.strip()
+            for statement in schema_sql.split(";")
+            if statement.strip()
+        ]
 
-            CREATE TABLE IF NOT EXISTS Parent_Profiles (
-                parent_id INTEGER PRIMARY KEY AUTOINCREMENT,
-                user_id INTEGER NOT NULL UNIQUE,
-                address TEXT,
-                district TEXT,
-                FOREIGN KEY (user_id) REFERENCES Users(user_id)
-                    ON DELETE CASCADE
-            );
-
-            CREATE TABLE IF NOT EXISTS Universities (
-                uni_id INTEGER PRIMARY KEY AUTOINCREMENT,
-                uni_code TEXT UNIQUE,
-                uni_name TEXT NOT NULL
-            );
-
-            CREATE TABLE IF NOT EXISTS Locations (
-                location_id INTEGER PRIMARY KEY AUTOINCREMENT,
-                location_name TEXT NOT NULL UNIQUE
-            );
-
-            CREATE TABLE IF NOT EXISTS Subjects (
-                subject_id INTEGER PRIMARY KEY AUTOINCREMENT,
-                subject_name TEXT NOT NULL UNIQUE
-            );
-        """)
+        for statement in statements:
+            cursor.execute(statement)
 
         conn.commit()
+        print("Khoi tao database thanh cong!")
 
-    except Exception:
-        conn.rollback()
+    except Error:
+        if conn is not None:
+            conn.rollback()
         raise
 
     finally:
-        conn.close()
+        if cursor is not None:
+            cursor.close()
+
+        if conn is not None:
+            conn.close()

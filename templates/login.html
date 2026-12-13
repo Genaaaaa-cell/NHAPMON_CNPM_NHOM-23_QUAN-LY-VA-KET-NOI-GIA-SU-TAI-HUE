@@ -146,7 +146,7 @@
               </div>
               <p id="error-reg-university" class="hidden auth-error-msg"></p>
             </div>
-            {{ text_field('reg-code', 'student_id', 'Mã sinh viên', 'id-card', 'text', form_values.get('student_id', ''), '22T1020891', '', false, 'error-reg-code') }}
+            {{ text_field('reg-code', 'student_id', 'Mã sinh viên', 'id-card', 'text', form_values.get('student_id', ''), '22T1020891', '', true, 'error-reg-code') }}
           </div>
 
           <div>
@@ -217,6 +217,5 @@
 
 {% block extra_js %}
   <script src="https://unpkg.com/lucide@latest"></script>
-  <script src="{{ url_for('static', filename='js/login.js') }}"></script>
   <script src="{{ url_for('static', filename='js/auth-validate.js') }}"></script>
 {% endblock %}

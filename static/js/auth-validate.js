@@ -1,24 +1,7 @@
 ﻿// ==========================================================================
-// SCRUM-65: UNIFIED AUTH UI & VALIDATION (HUEUNI - LOGIN & REGISTER)
+// SCRUM-65/66: UNIFIED AUTH UI & VALIDATION (HUEUNI - LOGIN & REGISTER)
 // Hop nhat luong tuong tac (mat khau, tab, vai tro, modal) & validate 1 dong loi
 // ==========================================================================
-if (window.tailwind) {
-  window.tailwind.config = {
-    theme: {
-      extend: {
-        fontFamily: {
-          sans: ['Inter', 'system-ui', 'sans-serif'],
-          display: ['Plus Jakarta Sans', 'Inter', 'system-ui', 'sans-serif'],
-        },
-        boxShadow: {
-          card: '0 20px 50px -12px rgba(15, 23, 42, 0.08)',
-          glow: '0 10px 25px -5px rgba(79, 70, 229, 0.35)',
-        },
-      },
-    },
-  };
-}
-
 document.addEventListener('DOMContentLoaded', () => {
   if (window.__HUEUNI_AUTH_INIT__) return;
   window.__HUEUNI_AUTH_INIT__ = true;
@@ -597,7 +580,8 @@ document.addEventListener('DOMContentLoaded', () => {
   });
 
   document.getElementById('footer-help-btn')?.addEventListener('click', () => {
-    showToast('Hỗ trợ HueUni', 'Liên hệ email hotro@hueuni-tutor.vn hoặc hotline 0234 3888 999.', 'info');
+    const brand = window.HUEUNI_BRAND || { name: 'HueUni', supportEmail: 'hotro@hueuni-tutor.vn', hotline: '0234 3888 999' };
+    showToast(`Hỗ trợ ${brand.name}`, `Liên hệ email ${brand.supportEmail} hoặc hotline ${brand.hotline}.`, 'info');
   });
 
   document.addEventListener('keydown', (e) => {

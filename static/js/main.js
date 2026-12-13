@@ -1,6 +1,33 @@
 ﻿// ==========================================================================
-// SCRUM-51: GLOBAL UI INTERACTIONS (NAVBAR USER MENU & AUTO-HIDE FLASH ALERTS)
+// HUEUNI GLOBAL UI: TAILWIND CONFIG, BRAND INFO, NAVBAR MENU & FLASH ALERTS
 // ==========================================================================
+window.HUEUNI_BRAND = {
+    name: 'HueUni',
+    supportEmail: 'hotro@hueuni-tutor.vn',
+    hotline: '0234 3888 999',
+};
+
+if (window.tailwind) {
+    window.tailwind.config = {
+        theme: {
+            extend: {
+                colors: {
+                    primary: '#1e40af',
+                    secondary: '#0d9488',
+                },
+                fontFamily: {
+                    sans: ['Inter', 'system-ui', 'sans-serif'],
+                    display: ['Plus Jakarta Sans', 'Inter', 'system-ui', 'sans-serif'],
+                },
+                boxShadow: {
+                    card: '0 20px 50px -12px rgba(15, 23, 42, 0.08)',
+                    glow: '0 10px 25px -5px rgba(79, 70, 229, 0.35)',
+                },
+            },
+        },
+    };
+}
+
 document.addEventListener('DOMContentLoaded', () => {
     // 1. Dong/mo menu nguoi dung tren Navbar
     const userMenuToggles = document.querySelectorAll('[data-user-menu-toggle], #user-menu-btn, .user-menu-toggle');

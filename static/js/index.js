@@ -1,4 +1,4 @@
-﻿const STORAGE_KEY = 'tutorlink_app_state_v1';
+﻿const STORAGE_KEY = 'hueuni_app_state_v1';
 
     function getDefaultState() {
       return {
@@ -1015,7 +1015,7 @@
         const encodedUri = encodeURI(csvContent);
         const link = document.createElement('a');
         link.setAttribute('href', encodedUri);
-        link.setAttribute('download', 'bao_cao_hoc_phi_tutorlink.csv');
+        link.setAttribute('download', 'bao_cao_hoc_phi_hueuni.csv');
         document.body.appendChild(link);
         link.click();
         link.remove();

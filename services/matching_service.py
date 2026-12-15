@@ -1,93 +1,30 @@
 """
 MatchingService - Thuật toán Tìm kiếm & Ghép đôi Gia sư theo Bán kính (SCRUM-3)
-Dự án HueUni: Nền tảng Quản lý và Kết nối Gia sư tại Huế
+Dự án HueUni: Kết nối MySQL qua database/db.py (đồng bộ database/schema.sql)
 """
 
 import math
-from typing import List, Dict, Optional
+from typing import Dict, List, Optional
+
+from database.db import db_cursor
+from services.catalog import escape_like
 
 
 class MatchingService:
-    def __init__(self):
-        # Dữ liệu gia sư mẫu với tọa độ GPS tại khu vực TP. Huế
-        self.tutors_db = [
-            {
-                "tutor_id": 101,
-                "full_name": "Đặng Quốc Dũng",
-                "subject": "Hóa học",
-                "district": "Phú Hội",
-                "latitude": 16.4678,
-                "longitude": 107.5905,
-                "hourly_rate": 200000,
-                "university": "ĐH Sư phạm - ĐHH",
-                "rating": 5.0,
-                "is_verified": True
-            },
-            {
-                "tutor_id": 102,
-                "full_name": "Lê Hoàng Bảo Trâm",
-                "subject": "Tin học",
-                "district": "Vĩnh Ninh",
-                "latitude": 16.4621,
-                "longitude": 107.5856,
-                "hourly_rate": 190000,
-                "university": "ĐH Sư phạm - Khoa Tin học",
-                "rating": 4.9,
-                "is_verified": True
-            },
-            {
-                "tutor_id": 103,
-                "full_name": "Trần Nhật Minh",
-                "subject": "Toán",
-                "district": "Thuận Hòa",
-                "latitude": 16.4712,
-                "longitude": 107.5768,
-                "hourly_rate": 180000,
-                "university": "ĐH Sư phạm - SP Toán",
-                "rating": 4.8,
-                "is_verified": True
-            },
-            {
-                "tutor_id": 104,
-                "full_name": "Nguyễn Phương Thảo",
-                "subject": "Tiếng Anh",
-                "district": "Vỹ Dạ",
-                "latitude": 16.4789,
-                "longitude": 107.6045,
-                "hourly_rate": 220000,
-                "university": "ĐH Ngoại ngữ - ĐHH",
-                "rating": 4.9,
-                "is_verified": True
-            },
-            {
-                "tutor_id": 105,
-                "full_name": "Võ Văn Kiệt",
-                "subject": "Vật lý",
-                "district": "An Cựu",
-                "latitude": 16.4523,
-                "longitude": 107.5987,
-                "hourly_rate": 170000,
-                "university": "ĐH Khoa học - ĐHH",
-                "rating": 4.7,
-                "is_verified": False
-            }
-        ]
-
     @staticmethod
     def haversine_distance(lat1: float, lon1: float, lat2: float, lon2: float) -> float:
-        """
-        Tính khoảng cách giữa 2 tọa độ GPS (bán kính Trái Đất R = 6371 km).
-        Trả về khoảng cách tính bằng Kilômét (km).
-        """
-        R = 6371.0  # Bán kính Trái Đất (km)
-
+        """Tính khoảng cách giữa 2 tọa độ GPS (km), bán kính Trái Đất R = 6371 km."""
+        radius_km = 6371.0
         dlat = math.radians(lat2 - lat1)
         dlon = math.radians(lon2 - lon1)
-
-        a = math.sin(dlat / 2)**2 + math.cos(math.radians(lat1)) * math.cos(math.radians(lat2)) * math.sin(dlon / 2)**2
+        a = (
+            math.sin(dlat / 2) ** 2
+            + math.cos(math.radians(lat1))
+            * math.cos(math.radians(lat2))
+            * math.sin(dlon / 2) ** 2
+        )
         c = 2 * math.atan2(math.sqrt(a), math.sqrt(1 - a))
-
-        return round(R * c, 2)
+        return round(radius_km * c, 2)
 
     def search_tutors(
         self,
@@ -96,71 +33,86 @@ class MatchingService:
         student_lat: Optional[float] = None,
         student_lon: Optional[float] = None,
         max_radius_km: float = 5.0,
-        verified_only: bool = True
+        verified_only: bool = True,
     ) -> List[Dict]:
+        """Tìm kiếm và lọc gia sư từ MySQL theo môn học, khu vực tại Huế và bán kính GPS."""
+        sql = """
+            SELECT
+                tp.id AS tutor_id,
+                u.id AS user_id,
+                u.full_name,
+                COALESCE(uni.name, '') AS university,
+                COALESCE(s.name, '') AS subject,
+                COALESCE(a.name, '') AS district,
+                tp.latitude,
+                tp.longitude,
+                tp.hourly_rate,
+                tp.rating,
+                tp.verify_status,
+                tp.availability_status,
+                COALESCE(tp.bio, '') AS bio
+            FROM tutor_profiles tp
+            INNER JOIN users u ON u.id = tp.user_id
+            LEFT JOIN universities uni ON uni.id = tp.university_id
+            LEFT JOIN subjects s ON s.id = tp.subject_id
+            LEFT JOIN areas a ON a.id = tp.area_id
+            WHERE u.is_active = 1
+              AND u.role = 'TUTOR'
+              AND tp.availability_status != 'PAUSED'
         """
-        Tìm kiếm và lọc danh sách Gia sư phù hợp theo Môn học, Bán kính (3-5km) & Trạng thái xác thực.
-        """
+        params = []
+
+        if verified_only:
+            sql += " AND tp.verify_status = 'VERIFIED'"
+
+        if subject:
+            subject_clean = str(subject).strip()
+            if subject_clean.isascii() and subject_clean.isdecimal():
+                sql += " AND tp.subject_id = %s"
+                params.append(int(subject_clean))
+            else:
+                sql += " AND s.name LIKE %s ESCAPE '!'"
+                params.append(f"%{escape_like(subject_clean)}%")
+
+        if district:
+            area_clean = str(district).strip()
+            if area_clean.isascii() and area_clean.isdecimal():
+                sql += " AND tp.area_id = %s"
+                params.append(int(area_clean))
+            else:
+                sql += " AND a.name LIKE %s ESCAPE '!'"
+                params.append(f"%{escape_like(area_clean)}%")
+
+        with db_cursor() as cur:
+            cur.execute(sql + " ORDER BY tp.rating DESC, tp.id ASC", tuple(params))
+            rows = cur.fetchall()
+
         results = []
-
-        for tutor in self.tutors_db:
-            # 1. Lọc theo trạng thái xác thực thẻ SV
-            if verified_only and not tutor["is_verified"]:
-                continue
-
-            # 2. Lọc theo môn học
-            if subject and subject.lower() not in tutor["subject"].lower():
-                continue
-
-            # 3. Lọc theo quận/huyện
-            if district and district.lower() not in tutor["district"].lower():
-                continue
-
-            # 4. Tính khoảng cách GPS nếu có tọa độ học viên
+        use_gps = student_lat is not None and student_lon is not None
+        for row in rows:
             distance_km = None
-            if student_lat is not None and student_lon is not None:
+            if use_gps:
+                if row["latitude"] is None or row["longitude"] is None:
+                    continue
                 distance_km = self.haversine_distance(
-                    student_lat, student_lon,
-                    tutor["latitude"], tutor["longitude"]
+                    float(student_lat),
+                    float(student_lon),
+                    float(row["latitude"]),
+                    float(row["longitude"]),
                 )
                 if distance_km > max_radius_km:
-                    continue  # Bỏ qua nếu nằm ngoài bán kính tối đa (3-5km)
+                    continue
 
-            tutor_info = tutor.copy()
-            tutor_info["distance_km"] = distance_km
-            results.append(tutor_info)
+            item = dict(row)
+            item["is_verified"] = row["verify_status"] == "VERIFIED"
+            item["hourly_rate"] = float(row["hourly_rate"]) if row["hourly_rate"] is not None else 0.0
+            item["rating"] = float(row["rating"]) if row["rating"] is not None else 0.0
+            item["distance_km"] = distance_km
+            results.append(item)
 
-        # Sắp xếp kết quả theo khoảng cách gần nhất (nếu có GPS) hoặc điểm đánh giá rating cao nhất
-        if student_lat is not None and student_lon is not None:
-            results.sort(key=lambda x: x["distance_km"])
+        if use_gps:
+            results.sort(key=lambda x: (x["distance_km"], -x["rating"]))
         else:
-            results.sort(key=lambda x: x["rating"], reverse=True)
+            results.sort(key=lambda x: -x["rating"])
 
         return results
-
-
-# ==================== TEST CHẠY THỬ MATCHING SERVICE ====================
-if __name__ == "__main__":
-    service = MatchingService()
-
-    # Tọa độ mẫu tại đường Nguyễn Huệ, TP. Huế (16.4600, 107.5900)
-    student_lat, student_lon = 16.4600, 107.5900
-
-    print("--- 1. CHỨC NĂNG TÌM GIA SƯ HÓA HỌC TRONG BÁN KÍNH 5KM TẠI HUẾ ---")
-    matches = service.search_tutors(
-        subject="Hóa học",
-        student_lat=student_lat,
-        student_lon=student_lon,
-        max_radius_km=5.0
-    )
-    for m in matches:
-        print(f"Gia sư: {m['full_name']} | Môn: {m['subject']} | Khoảng cách: {m['distance_km']} km | Đánh giá: {m['rating']}*")
-
-    print("\n--- 2. TÌM TẤT CẢ GIA SƯ ĐÃ XÁC THỰC THẺ SV GẦN ĐƯỜNG NGUYỄN HUỆ (BÁN KÍNH 3KM) ---")
-    matches_near = service.search_tutors(
-        student_lat=student_lat,
-        student_lon=student_lon,
-        max_radius_km=3.0
-    )
-    for m in matches_near:
-        print(f"Gia sư: {m['full_name']} | Trường: {m['university']} | Khoảng cách: {m['distance_km']} km")

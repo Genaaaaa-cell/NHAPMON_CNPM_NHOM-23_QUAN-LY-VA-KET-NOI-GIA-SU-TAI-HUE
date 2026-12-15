@@ -28,8 +28,7 @@ HueUni/
 │   ├── class_service.py       # Đăng lớp, ứng tuyển, ghép gia sư
 │   ├── lesson_service.py      # Đổi tên từ buoihoc.py (lịch học, sổ liên lạc, đánh giá)
 │   ├── admin_service.py       # Duyệt hồ sơ, thống kê, giao dịch
-│   ├── contact_api.py         # Blueprint /api/contact (nối DB chung)
-│   └── material_api.py        # Blueprint /api/universities, /api/materials
+│   └── contact_api.py         # Blueprint /api/contact (nối DB chung)
 ├── templates/
 │   ├── layout.html
 │   ├── index.html

@@ -294,7 +294,7 @@
 <body>
 
   {% set user_role = (session.get('role') or '') | string | trim | upper %}
-  {% set is_parent = user_role in ['PARENTS', 'PARENT'] %}
+  {% set is_parent = user_role in ['PARENT', 'PARENTS'] %}
   {% set is_tutor = user_role == 'TUTOR' %}
   {% set is_admin = user_role == 'ADMIN' %}
   {% set is_authenticated = is_parent or is_tutor or is_admin %}
@@ -406,7 +406,10 @@
                   <a href="/admin" class="dropdown-item" role="menuitem">🛡️ Trang Quản trị</a>
                 {% endif %}
                 <div class="dropdown-divider"></div>
-                <a href="/logout" class="dropdown-item logout" role="menuitem">🚪 Đăng xuất</a>
+                <form method="POST" action="/logout" style="margin:0;">
+                  <input type="hidden" name="csrf_token" value="{{ csrf_token() if csrf_token is defined else '' }}" />
+                  <button type="submit" class="dropdown-item logout" style="width:100%;border:0;background:transparent;cursor:pointer;text-align:left;" role="menuitem">🚪 Đăng xuất</button>
+                </form>
               </div>
             </div>
           {% else %}

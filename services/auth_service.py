@@ -1,71 +1,28 @@
-
 import re
-from typing import Dict, Optional
+from mysql.connector import IntegrityError, errorcode
+from werkzeug.security import check_password_hash, generate_password_hash
+from database.db import db_cursor
 
-from werkzeug.security import generate_password_hash, check_password_hash
-from database.db import get_db_connection, init_db
-
-
-class User:
-    def __init__(
-        self,
-        user_id,
-        username,
-        password_hash,
-        full_name,
-        email,
-        role,
-        university=None,
-        student_id=None,
-        is_verified=False,
-        phone=None,
-        is_active=True
-    ):
-        self.user_id = user_id
-        self.username = username
-        self.password_hash = password_hash
-        self.full_name = full_name
-        self.email = email
-        self.role = role
-        self.university = university
-        self.student_id = student_id
-        self.is_verified = bool(is_verified)
-        self.phone = phone
-        self.is_active = bool(is_active)
-
-    def to_dict(self):
-        return {
-            "user_id": self.user_id,
-            "username": self.username,
-            "full_name": self.full_name,
-            "email": self.email,
-            "role": self.role,
-            "university": self.university,
-            "student_id": self.student_id,
-            "is_verified": self.is_verified,
-            "phone": self.phone,
-            "is_active": self.is_active
-        }
+# Hash gia dinh dung khi khong tim thay user de han che timing enumeration
+_DUMMY_PASSWORD_HASH = generate_password_hash("hueuni-dummy-timing-guard", method="pbkdf2:sha256:60000")
+_EMAIL_RE = re.compile(r"^[^\s@]+@[^\s@]+\.[^\s@]+$")
 
 
 class AuthService:
     def __init__(self):
-        init_db()
         self.last_error = ""
+        self.last_error_field = ""
 
-    @staticmethod
-    def hash_password(raw_password):
-        return generate_password_hash(raw_password)
+    hash_password = staticmethod(generate_password_hash)
 
     @staticmethod
     def validate_password_strength(password):
-        if len(password) < 6:
-            return False
-        if not re.search(r"[A-Za-z]", password):
-            return False
-        if not re.search(r"\d", password):
-            return False
-        return True
+        return bool(
+            password
+            and len(password) >= 6
+            and re.search(r"[A-Za-z]", password)
+            and re.search(r"\d", password)
+        )
 
     def register(
         self,
@@ -73,278 +30,188 @@ class AuthService:
         raw_password,
         full_name,
         email,
-        role="PARENTS",
+        role="PARENT",
         university=None,
         student_id=None,
-        is_verified=False,
         phone=None,
-        user_id=None
     ):
         self.last_error = ""
+        self.last_error_field = ""
+
+        username = (username or "").strip()
+        full_name = (full_name or "").strip()
+        email = (email or "").strip()
+        phone = (phone or "").strip()
+        university = (university or "").strip() if isinstance(university, str) else university
+        student_id = (student_id or "").strip() if isinstance(student_id, str) else student_id
+        role = {"PARENTS": "PARENT"}.get((role or "").strip().upper(), (role or "").strip().upper())
 
         if not all([username, raw_password, full_name, email, phone]):
             self.last_error = "Vui lòng nhập đầy đủ thông tin."
             return False
-
-        role = role.upper()
-
-        if role == "PARENT":
-            role = "PARENTS"
-
-        if role not in ["PARENTS", "TUTOR", "ADMIN"]:
+        if not _EMAIL_RE.fullmatch(email):
+            self.last_error = "Email không hợp lệ."
+            self.last_error_field = "email"
+            return False
+        if role not in ("PARENT", "TUTOR"):
             self.last_error = "Vai trò không hợp lệ."
+            self.last_error_field = "role"
             return False
-
         if not self.validate_password_strength(raw_password):
-            self.last_error = "Mật khẩu phải có ít nhất 6 ký tự, gồm chữ và số."
+            self.last_error = "Mật khẩu phải có ít nhất 6 ký tự gồm chữ và số."
+            self.last_error_field = "password"
             return False
-
-        if role == "TUTOR" and not student_id:
-            self.last_error = "Gia sư phải cung cấp mã số sinh viên."
+        if any(
+            len(v) > n
+            for v, n in [
+                (username, 50),
+                (full_name, 100),
+                (email, 120),
+                (phone, 20),
+                (student_id or "", 50),
+            ]
+        ):
+            self.last_error = "Thông tin vượt quá độ dài cho phép."
             return False
-
-        conn = get_db_connection()
+        if role == "TUTOR" and not (student_id and university):
+            self.last_error = "Gia sư phải cung cấp trường và mã sinh viên."
+            self.last_error_field = "student_id" if not student_id else "university"
+            return False
 
         try:
-            cursor = conn.cursor()
-
-            cursor.execute("""
-                SELECT user_id FROM Users
-                WHERE username = ? OR email = ? OR phone = ?
-            """, (username, email, phone))
-
-            if cursor.fetchone():
-                self.last_error = "Tên đăng nhập, email hoặc số điện thoại đã tồn tại."
-                return False
-
-            password_hash = self.hash_password(raw_password)
-
-            if user_id is None:
-                cursor.execute("""
-                    INSERT INTO Users (
-                        username, password_hash, full_name,
-                        email, phone, role, university,
-                        student_id, is_verified, is_active
+            with db_cursor(write=True) as cur:
+                university_id = None
+                if role == "TUTOR":
+                    cur.execute(
+                        "SELECT id FROM universities WHERE name = %s OR code = %s LIMIT 1",
+                        (university, university),
                     )
-                    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 1)
-                """, (
-                    username, password_hash, full_name,
-                    email, phone, role, university,
-                    student_id, int(is_verified)
-                ))
-            else:
-                cursor.execute("""
-                    INSERT INTO Users (
-                        user_id, username, password_hash, full_name,
-                        email, phone, role, university,
-                        student_id, is_verified, is_active
+                    row = cur.fetchone()
+                    if not row:
+                        self.last_error = "Trường đại học không hợp lệ."
+                        self.last_error_field = "university"
+                        return False
+                    university_id = row["id"]
+                cur.execute(
+                    """INSERT INTO users
+                    (username, password_hash, full_name, email, phone, role)
+                    VALUES (%s, %s, %s, %s, %s, %s)""",
+                    (username, self.hash_password(raw_password), full_name, email, phone, role),
+                )
+                user_id = cur.lastrowid
+                if role == "TUTOR":
+                    cur.execute(
+                        """INSERT INTO tutor_profiles
+                        (user_id, university_id, student_card_id, verify_status)
+                        VALUES (%s, %s, %s, 'PENDING')""",
+                        (user_id, university_id, student_id),
                     )
-                    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1)
-                """, (
-                    user_id, username, password_hash, full_name,
-                    email, phone, role, university,
-                    student_id, int(is_verified)
-                ))
-
-            new_user_id = cursor.lastrowid
-
-            if role == "TUTOR":
-                cursor.execute("""
-                    INSERT INTO Tutor_Profiles (user_id)
-                    VALUES (?)
-                """, (new_user_id,))
-
-            elif role == "PARENTS":
-                cursor.execute("""
-                    INSERT INTO Parent_Profiles (user_id)
-                    VALUES (?)
-                """, (new_user_id,))
-
-            conn.commit()
             return True
-
-        except Exception as error:
-            conn.rollback()
-            self.last_error = f"Đăng ký thất bại: {error}"
+        except IntegrityError as exc:
+            if exc.errno != errorcode.ER_DUP_ENTRY:
+                raise
+            self.last_error = "Tên đăng nhập, email, số điện thoại hoặc mã sinh viên đã tồn tại."
+            self.last_error_field = "username"
             return False
 
-        finally:
-            conn.close()
-
-    def login(self, username, raw_password):
+    def login(self, identifier, raw_password):
+        """Cho phép đăng nhập bằng tên đăng nhập, email, số điện thoại hoặc mã sinh viên."""
         self.last_error = ""
-        conn = get_db_connection()
+        identifier = (identifier or "").strip()
+        if not identifier or not raw_password:
+            self.last_error = "Tên đăng nhập hoặc mật khẩu không chính xác."
+            return None
 
-        try:
-            cursor = conn.cursor()
-
-            cursor.execute("""
-                SELECT * FROM Users
-                WHERE username = ?
-            """, (username,))
-
-            row = cursor.fetchone()
-
-            if row is None:
-                self.last_error = "Tên đăng nhập hoặc mật khẩu không đúng."
-                return None
-
-            if not check_password_hash(row["password_hash"], raw_password):
-                self.last_error = "Tên đăng nhập hoặc mật khẩu không đúng."
-                return None
-
-            if not row["is_active"]:
-                self.last_error = "Tài khoản đã bị vô hiệu hóa. Vui lòng liên hệ Admin."
-                return None
-
-            user = User(
-                user_id=row["user_id"],
-                username=row["username"],
-                password_hash=row["password_hash"],
-                full_name=row["full_name"],
-                email=row["email"],
-                role=row["role"],
-                university=row["university"],
-                student_id=row["student_id"],
-                is_verified=row["is_verified"],
-                phone=row["phone"],
-                is_active=row["is_active"]
+        with db_cursor() as cur:
+            cur.execute(
+                """SELECT u.id AS user_id, u.username, u.password_hash,
+                    u.full_name, u.email, u.phone, u.role, u.is_active, u.is_verified,
+                    v.name AS university, t.student_card_id AS student_id
+                FROM users u
+                LEFT JOIN tutor_profiles t ON t.user_id = u.id
+                LEFT JOIN universities v ON v.id = t.university_id
+                WHERE u.username = %s
+                   OR u.email = %s
+                   OR u.phone = %s
+                   OR t.student_card_id = %s
+                LIMIT 1""",
+                (identifier, identifier, identifier, identifier),
             )
+            row = cur.fetchone()
 
-            return user.to_dict()
+        if not row:
+            check_password_hash(_DUMMY_PASSWORD_HASH, raw_password)
+            self.last_error = "Tên đăng nhập hoặc mật khẩu không chính xác."
+            return None
 
-        finally:
-            conn.close()
+        password_ok = check_password_hash(row["password_hash"], raw_password)
+        if not row["is_active"] or not password_ok:
+            self.last_error = "Tên đăng nhập hoặc mật khẩu không chính xác."
+            return None
+
+        row.pop("password_hash")
+        return row
 
     def change_password(self, user_id, old_password, new_password):
-        self.last_error = ""
-
         if not self.validate_password_strength(new_password):
-            self.last_error = "Mật khẩu mới phải có ít nhất 6 ký tự, gồm chữ và số."
             return False
-
-        conn = get_db_connection()
-
-        try:
-            cursor = conn.cursor()
-
-            cursor.execute("""
-                SELECT password_hash FROM Users
-                WHERE user_id = ?
-            """, (user_id,))
-
-            row = cursor.fetchone()
-
-            if row is None:
-                self.last_error = "Không tìm thấy tài khoản."
+        with db_cursor(write=True) as cur:
+            cur.execute(
+                "SELECT password_hash, is_active FROM users WHERE id=%s FOR UPDATE",
+                (user_id,),
+            )
+            row = cur.fetchone()
+            if not row or not row["is_active"] or not check_password_hash(row["password_hash"], old_password):
                 return False
-
-            if not check_password_hash(row["password_hash"], old_password):
-                self.last_error = "Mật khẩu hiện tại không chính xác."
-                return False
-
-            new_hash = self.hash_password(new_password)
-
-            cursor.execute("""
-                UPDATE Users
-                SET password_hash = ?
-                WHERE user_id = ?
-            """, (new_hash, user_id))
-
-            conn.commit()
-            return True
-
-        except Exception as error:
-            conn.rollback()
-            self.last_error = f"Đổi mật khẩu thất bại: {error}"
-            return False
-
-        finally:
-            conn.close()
+            cur.execute(
+                "UPDATE users SET password_hash=%s WHERE id=%s",
+                (self.hash_password(new_password), user_id),
+            )
+        return True
 
     def verify_tutor_card(self, username, admin_username):
-        conn = get_db_connection()
-
-        try:
-            cursor = conn.cursor()
-
-            cursor.execute("""
-                SELECT role FROM Users
-                WHERE username = ?
-            """, (admin_username,))
-
-            admin = cursor.fetchone()
-
-            if admin is None or admin["role"] != "ADMIN":
+        # Caller must derive admin_username from an authenticated session.
+        with db_cursor(write=True) as cur:
+            cur.execute(
+                "SELECT id FROM users WHERE username=%s AND role='ADMIN' AND is_active=1 FOR UPDATE",
+                (admin_username,),
+            )
+            if not cur.fetchone():
                 return False
-
-            cursor.execute("""
-                SELECT user_id, role FROM Users
-                WHERE username = ?
-            """, (username,))
-
-            tutor = cursor.fetchone()
-
-            if tutor is None or tutor["role"] != "TUTOR":
+            cur.execute(
+                """SELECT u.id FROM users u
+                JOIN tutor_profiles t ON t.user_id = u.id
+                WHERE u.username=%s AND u.role='TUTOR' AND u.is_active=1
+                FOR UPDATE""",
+                (username,),
+            )
+            row = cur.fetchone()
+            if not row:
                 return False
-
-            cursor.execute("""
-                UPDATE Users
-                SET is_verified = 1
-                WHERE user_id = ?
-            """, (tutor["user_id"],))
-
-            conn.commit()
-            return True
-
-        except Exception:
-            conn.rollback()
-            return False
-
-        finally:
-            conn.close()
+            cur.execute(
+                "UPDATE tutor_profiles SET verify_status='VERIFIED' WHERE user_id=%s",
+                (row["id"],),
+            )
+            cur.execute("UPDATE users SET is_verified=1 WHERE id=%s", (row["id"],))
+        return True
 
     def get_all_universities(self):
-        conn = get_db_connection()
-
-        try:
-            cursor = conn.cursor()
-            cursor.execute("""
-                SELECT uni_id, uni_code, uni_name
-                FROM Universities
-                ORDER BY uni_name
-            """)
-            return [dict(row) for row in cursor.fetchall()]
-
-        finally:
-            conn.close()
+        with db_cursor() as cur:
+            cur.execute(
+                "SELECT id AS uni_id, code AS uni_code, name AS uni_name FROM universities ORDER BY name"
+            )
+            return cur.fetchall()
 
     def get_hue_areas(self):
-        conn = get_db_connection()
-
-        try:
-            cursor = conn.cursor()
-            cursor.execute("""
-                SELECT location_id, location_name
-                FROM Locations
-                ORDER BY location_name
-            """)
-            return [dict(row) for row in cursor.fetchall()]
-
-        finally:
-            conn.close()
+        with db_cursor() as cur:
+            cur.execute(
+                "SELECT id AS location_id, name AS location_name FROM areas ORDER BY name"
+            )
+            return cur.fetchall()
 
     def get_all_subjects(self):
-        conn = get_db_connection()
-
-        try:
-            cursor = conn.cursor()
-            cursor.execute("""
-                SELECT subject_id, subject_name
-                FROM Subjects
-                ORDER BY subject_name
-            """)
-            return [dict(row) for row in cursor.fetchall()]
-
-        finally:
-            conn.close()
+        with db_cursor() as cur:
+            cur.execute(
+                "SELECT id AS subject_id, name AS subject_name FROM subjects ORDER BY name, id"
+            )
+            return cur.fetchall()

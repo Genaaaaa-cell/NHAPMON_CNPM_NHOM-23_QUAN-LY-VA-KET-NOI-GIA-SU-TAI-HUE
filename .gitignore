@@ -1,0 +1,28 @@
+# Environment & local secrets
+.env
+.env.local
+database/project.env
+
+# Local databases & backups
+*.db
+*.db-wal
+*.db-shm
+*.sqlite*
+*.sql.bak
+
+# Python bytecode & cache
+__pycache__/
+*.py[cod]
+*$py.class
+*.pyc
+.pytest_cache/
+.venv/
+venv/
+env/
+
+# IDE & temporary runner files
+tempCodeRunnerFile.py
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db

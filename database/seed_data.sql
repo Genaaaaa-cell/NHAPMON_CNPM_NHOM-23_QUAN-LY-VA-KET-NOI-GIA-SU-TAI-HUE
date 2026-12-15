@@ -4,8 +4,6 @@
 -- MySQL 8.0
 -- ==========================================
 
-USE hueuni_tutordb;
-
 -- 1. DANH MUC TRUONG DAI HOC
 INSERT INTO universities (id, code, name) VALUES
 (1, 'HUSC', 'Trường Đại học Khoa học - Đại học Huế'),
@@ -37,27 +35,27 @@ INSERT INTO subjects (id, name, education_level) VALUES
 (7, 'Luyện thi vào 10', 'THCS'),
 (8, 'Luyện thi THPTQG', 'THPT');
 
--- 4. BA TAI KHOAN TEST
+-- 4. BA TAI KHOAN TEST (Mat khau demo dev/test: Password123@ - KHONG DUNG CHO PRODUCTION)
 INSERT INTO users
 (id, username, password_hash, full_name, email, phone, role, is_verified)
 VALUES
-(1, 'admin', 'DEMO_PASSWORD_HASH', 'Quản trị viên', 'admin@example.test', '0900000001', 'ADMIN', TRUE),
-(2, 'giasu', 'DEMO_PASSWORD_HASH', 'Nguyễn Văn An', 'giasu@example.test', '0900000002', 'TUTOR', TRUE),
-(3, 'phuhuynh', 'DEMO_PASSWORD_HASH', 'Nguyễn Thị Lan', 'phuhuynh@example.test', '0900000003', 'PARENT', TRUE);
+(1, 'admin', 'pbkdf2:sha256:1000000$S9Vw7KHswRPbFtvL$cb85ec2a667041ab5be2e9c3bd08f63934ee8e65791d77db12efd980743fe4ac', 'Quản trị viên', 'admin@example.test', '0900000001', 'ADMIN', TRUE),
+(2, 'giasu', 'pbkdf2:sha256:1000000$S9Vw7KHswRPbFtvL$cb85ec2a667041ab5be2e9c3bd08f63934ee8e65791d77db12efd980743fe4ac', 'Nguyễn Văn An', 'giasu@example.test', '0900000002', 'TUTOR', TRUE),
+(3, 'phuhuynh', 'pbkdf2:sha256:1000000$S9Vw7KHswRPbFtvL$cb85ec2a667041ab5be2e9c3bd08f63934ee8e65791d77db12efd980743fe4ac', 'Nguyễn Thị Lan', 'phuhuynh@example.test', '0900000003', 'PARENT', TRUE);
 
 -- 5. CHIN TAI KHOAN GIA SU PHU TRO
 INSERT INTO users
 (id, username, password_hash, full_name, email, phone, role, is_verified)
 VALUES
-(4, 'giasu_02', 'DEMO_PASSWORD_HASH', 'Trần Thị Bình', 'giasu02@example.test', '0900000004', 'TUTOR', TRUE),
-(5, 'giasu_03', 'DEMO_PASSWORD_HASH', 'Lê Văn Cường', 'giasu03@example.test', '0900000005', 'TUTOR', TRUE),
-(6, 'giasu_04', 'DEMO_PASSWORD_HASH', 'Phạm Thị Dung', 'giasu04@example.test', '0900000006', 'TUTOR', TRUE),
-(7, 'giasu_05', 'DEMO_PASSWORD_HASH', 'Hoàng Văn Em', 'giasu05@example.test', '0900000007', 'TUTOR', TRUE),
-(8, 'giasu_06', 'DEMO_PASSWORD_HASH', 'Đặng Thị Hoa', 'giasu06@example.test', '0900000008', 'TUTOR', TRUE),
-(9, 'giasu_07', 'DEMO_PASSWORD_HASH', 'Bùi Văn Hùng', 'giasu07@example.test', '0900000009', 'TUTOR', TRUE),
-(10, 'giasu_08', 'DEMO_PASSWORD_HASH', 'Võ Thị Mai', 'giasu08@example.test', '0900000010', 'TUTOR', TRUE),
-(11, 'giasu_09', 'DEMO_PASSWORD_HASH', 'Đỗ Văn Nam', 'giasu09@example.test', '0900000011', 'TUTOR', TRUE),
-(12, 'giasu_10', 'DEMO_PASSWORD_HASH', 'Phan Thị Oanh', 'giasu10@example.test', '0900000012', 'TUTOR', TRUE);
+(4, 'giasu_02', 'pbkdf2:sha256:1000000$S9Vw7KHswRPbFtvL$cb85ec2a667041ab5be2e9c3bd08f63934ee8e65791d77db12efd980743fe4ac', 'Trần Thị Bình', 'giasu02@example.test', '0900000004', 'TUTOR', TRUE),
+(5, 'giasu_03', 'pbkdf2:sha256:1000000$S9Vw7KHswRPbFtvL$cb85ec2a667041ab5be2e9c3bd08f63934ee8e65791d77db12efd980743fe4ac', 'Lê Văn Cường', 'giasu03@example.test', '0900000005', 'TUTOR', TRUE),
+(6, 'giasu_04', 'pbkdf2:sha256:1000000$S9Vw7KHswRPbFtvL$cb85ec2a667041ab5be2e9c3bd08f63934ee8e65791d77db12efd980743fe4ac', 'Phạm Thị Dung', 'giasu04@example.test', '0900000006', 'TUTOR', TRUE),
+(7, 'giasu_05', 'pbkdf2:sha256:1000000$S9Vw7KHswRPbFtvL$cb85ec2a667041ab5be2e9c3bd08f63934ee8e65791d77db12efd980743fe4ac', 'Hoàng Văn Em', 'giasu05@example.test', '0900000007', 'TUTOR', TRUE),
+(8, 'giasu_06', 'pbkdf2:sha256:1000000$S9Vw7KHswRPbFtvL$cb85ec2a667041ab5be2e9c3bd08f63934ee8e65791d77db12efd980743fe4ac', 'Đặng Thị Hoa', 'giasu06@example.test', '0900000008', 'TUTOR', TRUE),
+(9, 'giasu_07', 'pbkdf2:sha256:1000000$S9Vw7KHswRPbFtvL$cb85ec2a667041ab5be2e9c3bd08f63934ee8e65791d77db12efd980743fe4ac', 'Bùi Văn Hùng', 'giasu07@example.test', '0900000009', 'TUTOR', TRUE),
+(10, 'giasu_08', 'pbkdf2:sha256:1000000$S9Vw7KHswRPbFtvL$cb85ec2a667041ab5be2e9c3bd08f63934ee8e65791d77db12efd980743fe4ac', 'Võ Thị Mai', 'giasu08@example.test', '0900000010', 'TUTOR', TRUE),
+(11, 'giasu_09', 'pbkdf2:sha256:1000000$S9Vw7KHswRPbFtvL$cb85ec2a667041ab5be2e9c3bd08f63934ee8e65791d77db12efd980743fe4ac', 'Đỗ Văn Nam', 'giasu09@example.test', '0900000011', 'TUTOR', TRUE),
+(12, 'giasu_10', 'pbkdf2:sha256:1000000$S9Vw7KHswRPbFtvL$cb85ec2a667041ab5be2e9c3bd08f63934ee8e65791d77db12efd980743fe4ac', 'Phan Thị Oanh', 'giasu10@example.test', '0900000012', 'TUTOR', TRUE);
 
 -- 6. MUOI HO SO GIA SU
 -- 5 VERIFIED, 5 PENDING

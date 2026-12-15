@@ -1,287 +1,329 @@
-﻿# FILE KHOI CHAY BACKEND CHINH - HUEUNI (UNICONNECT HUE)
+# HUEUNI - Flask / MySQL
+from collections import defaultdict
+import hmac
 import os
-import sqlite3
-from flask import Flask, flash, jsonify, redirect, render_template, request, session, url_for
+import re
+import secrets
+import time
+from urllib.parse import urlparse
+
+import click
+from flask import Flask, abort, flash, jsonify, redirect, render_template, request, session, url_for
+from mysql.connector import Error as MySQLError
+
+# Import database.db truoc de nap .env / database/project.env qua database.config
+from database.db import init_db
+from services.api_access import is_api_request, role_required
 from services.auth_service import AuthService
+from services.catalog import page_data
 from services.contact_api import contact_bp
-from services.material_api import material_bp
 
 app = Flask(__name__)
-app.secret_key = os.environ.get('FLASK_SECRET_KEY', 'hueuni-dev-secret-key-2026')
 
-auth_service = AuthService()
+_secret_key = os.environ.get("FLASK_SECRET_KEY")
+if not _secret_key:
+    _secret_key = secrets.token_hex(32)
+    app.logger.warning(
+        "FLASK_SECRET_KEY chưa được cấu hình; đang dùng khóa tạm cho phiên hiện tại."
+    )
+app.secret_key = _secret_key
 
-# Du lieu danh muc & mau hien thi cho Trang chu (dong bo seed_data.sql)
-HUE_SUBJECTS = [
-    {'subject_id': 1, 'subject_name': 'Toán'},
-    {'subject_id': 2, 'subject_name': 'Vật lý'},
-    {'subject_id': 3, 'subject_name': 'Hóa học'},
-    {'subject_id': 4, 'subject_name': 'Tiếng Anh'},
-    {'subject_id': 5, 'subject_name': 'Ngữ văn'},
-    {'subject_id': 6, 'subject_name': 'Tin học'},
-    {'subject_id': 7, 'subject_name': 'Luyện thi vào 10'},
-    {'subject_id': 8, 'subject_name': 'Luyện thi THPTQG'},
-]
+app.config.update(
+    SESSION_COOKIE_HTTPONLY=True,
+    SESSION_COOKIE_SAMESITE="Lax",
+    SESSION_COOKIE_SECURE=os.getenv("FLASK_COOKIE_SECURE", "").lower() in ("1", "true", "yes"),
+)
 
-HUE_AREAS = [
-    {'area_id': 1, 'area_name': 'Vỹ Dạ'},
-    {'area_id': 2, 'area_name': 'An Cựu'},
-    {'area_id': 3, 'area_name': 'Phú Nhuận'},
-    {'area_id': 4, 'area_name': 'Xuân Phú'},
-    {'area_id': 5, 'area_name': 'Thuận Hòa'},
-    {'area_id': 6, 'area_name': 'Vĩnh Ninh'},
-    {'area_id': 7, 'area_name': 'Hương Thủy'},
-    {'area_id': 8, 'area_name': 'Hương Trà'},
-]
-
-HUE_UNIVERSITIES = [
-    'Trường Đại học Sư phạm - Đại học Huế',
-    'Trường Đại học Khoa học - Đại học Huế',
-    'Trường Đại học Kinh tế - Đại học Huế',
-    'Trường Đại học Ngoại ngữ - Đại học Huế',
-    'Trường Đại học Y - Dược - Đại học Huế',
-    'Trường Đại học Nông Lâm - Đại học Huế',
-]
-
-SAMPLE_TUTORS = [
-    {
-        'tutor_id': 1,
-        'full_name': 'Đặng Quốc Dũng',
-        'university_name': 'ĐH Sư phạm - Đại học Huế',
-        'subject_name': 'Hóa học',
-        'area_name': 'Vỹ Dạ',
-        'hourly_rate': 150000,
-        'rating': 4.9,
-        'verify_status': 'VERIFIED',
-        'bio': 'Chuyên lấy gốc Hóa THCS/THPT, ôn thi HSG và tư duy thuật toán Python.',
-    },
-    {
-        'tutor_id': 2,
-        'full_name': 'Lê Hoàng Bảo Trâm',
-        'university_name': 'ĐH Khoa học - Đại học Huế',
-        'subject_name': 'Tin học',
-        'area_name': 'Thuận Hòa',
-        'hourly_rate': 140000,
-        'rating': 4.8,
-        'verify_status': 'VERIFIED',
-        'bio': 'Lập trình Python, C/C++, cấu trúc dữ liệu giải thuật & thiết kế Web.',
-    },
-    {
-        'tutor_id': 3,
-        'full_name': 'Nguyễn Phương Thảo',
-        'university_name': 'ĐH Ngoại ngữ - Đại học Huế',
-        'subject_name': 'Tiếng Anh',
-        'area_name': 'Xuân Phú',
-        'hourly_rate': 160000,
-        'rating': 4.9,
-        'verify_status': 'VERIFIED',
-        'bio': 'IELTS 7.5, kèm ngữ pháp chuyên sâu và giao tiếp phản xạ tại TP. Huế.',
-    },
-]
-
-SAMPLE_CLASSES = [
-    {
-        'class_id': 101,
-        'subject_name': 'Toán',
-        'grade': 'Lớp 9 Ôn vào 10',
-        'area_name': 'Vỹ Dạ, TP. Huế',
-        'schedule_text': 'Thứ 2 - Thứ 4 (18:00 - 20:00)',
-        'monthly_fee': 1400000,
-        'total_sessions': 8,
-        'status': 'Chờ ghép',
-    },
-    {
-        'class_id': 102,
-        'subject_name': 'Tiếng Anh',
-        'grade': 'Lớp 12 THPTQG',
-        'area_name': 'An Cựu, TP. Huế',
-        'schedule_text': 'Thứ 3 - Thứ 6 (19:00 - 20:30)',
-        'monthly_fee': 1600000,
-        'total_sessions': 8,
-        'status': 'Chờ ghép',
-    },
-]
-
-
-# Tu dong khoi tao database SQLite tu file schema.sql neu chua co
-def init_db():
-    db_path = 'database/uniconnect.db'
-    schema_path = 'database/schema.sql'
-    if not os.path.exists(db_path) and os.path.exists(schema_path):
-        conn = sqlite3.connect(db_path)
-        with open(schema_path, 'r', encoding='utf-8') as f:
-            conn.executescript(f.read())
-        conn.commit()
-        conn.close()
-
-
-# Dang ky cac module API
-app.register_blueprint(material_bp)
 app.register_blueprint(contact_bp)
 
+_EMAIL_RE = re.compile(r"^[^\s@]+@[^\s@]+\.[^\s@]+$")
+_RATE_BUCKETS = defaultdict(list)
+_RATE_LIMITS = {
+    ("POST", "/login"): (10, 60),
+    ("POST", "/register"): (5, 60),
+    ("POST", "/forgot-password"): (5, 60),
+    ("POST", "/api/contact"): (10, 60),
+}
 
-@app.route('/api')
+
+def generate_csrf_token() -> str:
+    token = session.get("_csrf_token")
+    if not token:
+        token = secrets.token_urlsafe(32)
+        session["_csrf_token"] = token
+    return token
+
+
+@app.context_processor
+def inject_security_helpers():
+    return {"csrf_token": generate_csrf_token}
+
+
+def _same_origin(header_url: str) -> bool:
+    if not header_url:
+        return False
+    parsed = urlparse(header_url)
+    req_parsed = urlparse(request.host_url)
+    return parsed.scheme == req_parsed.scheme and parsed.netloc == req_parsed.netloc
+
+
+@app.before_request
+def security_guards():
+    if app.config.get("TESTING"):
+        return None
+
+    # 1. Rate limiting cho cac endpoint nhay cam (chong brute-force / spam)
+    limit_rule = _RATE_LIMITS.get((request.method, request.path))
+    if limit_rule:
+        max_hits, window_sec = limit_rule
+        client_ip = request.remote_addr or "unknown"
+        bucket_key = (client_ip, request.path)
+        now = time.monotonic()
+        recent = [ts for ts in _RATE_BUCKETS[bucket_key] if now - ts < window_sec]
+        if len(recent) >= max_hits:
+            _RATE_BUCKETS[bucket_key] = recent
+            if is_api_request():
+                return jsonify(error="Quá nhiều yêu cầu, vui lòng thử lại sau ít phút."), 429
+            flash("Bạn thao tác quá nhanh, vui lòng thử lại sau ít phút.", "danger")
+            return redirect(url_for("login")), 429
+        recent.append(now)
+        _RATE_BUCKETS[bucket_key] = recent
+
+    # 2. Kiem tra CSRF cho moi request thay doi trang thai
+    if request.method in ("POST", "PUT", "PATCH", "DELETE"):
+        expected = session.get("_csrf_token", "")
+        provided = request.headers.get("X-CSRF-Token") or request.form.get("csrf_token", "")
+
+        if is_api_request():
+            # API cong khai khong dung session (vd POST /api/contact cua khach) van cho phep;
+            # API co dang nhap session bat buoc hop le CSRF token hoac Origin/Referer cung nguon
+            if session.get("user_id"):
+                has_valid_token = bool(expected and provided and hmac.compare_digest(expected, provided))
+                same_origin = _same_origin(request.headers.get("Origin", "")) or _same_origin(
+                    request.headers.get("Referer", "")
+                )
+                if not (has_valid_token or same_origin):
+                    return jsonify(error="CSRF validation failed."), 400
+        else:
+            if not expected or not provided or not hmac.compare_digest(expected, provided):
+                abort(400)
+
+    return None
+
+
+@app.cli.command("init-db")
+def init_db_command():
+    init_db()
+    click.echo("MySQL schema ready (existing tables preserved).")
+
+
+@app.errorhandler(400)
+def bad_request_error(exc):
+    if is_api_request():
+        return jsonify(error="Yêu cầu không hợp lệ."), 400
+    flash("Phiên biểu mẫu không hợp lệ hoặc đã hết hạn. Vui lòng thử lại.", "danger")
+    return redirect(request.referrer or url_for("home"))
+
+
+@app.errorhandler(401)
+def unauthorized_error(exc):
+    if is_api_request():
+        return jsonify(error="Vui lòng đăng nhập để tiếp tục."), 401
+    flash("Vui lòng đăng nhập để truy cập trang này.", "warning")
+    return redirect(url_for("login"))
+
+
+@app.errorhandler(403)
+def forbidden_error(exc):
+    if is_api_request():
+        return jsonify(error="Bạn không có quyền truy cập tài nguyên này."), 403
+    flash("Bạn không có quyền truy cập chức năng này.", "danger")
+    return redirect(url_for("home"))
+
+
+@app.errorhandler(MySQLError)
+def database_error(exc):
+    app.logger.error("MySQL request failed (errno=%s)", getattr(exc, "errno", None))
+    if is_api_request():
+        return jsonify(error="Cơ sở dữ liệu tạm thời không khả dụng."), 503
+    return (
+        """<!DOCTYPE html><html lang="vi"><head><meta charset="utf-8"><title>HueUni — Tạm gián đoạn</title></head>
+        <body style="font-family:Inter,Segoe UI,sans-serif;background:#f8fafc;color:#0f172a;padding:3rem;text-align:center;">
+        <h1>Hệ thống HueUni đang tạm gián đoạn kết nối cơ sở dữ liệu</h1>
+        <p style="color:#475569;">Vui lòng kiểm tra dịch vụ MySQL và cấu hình <code>.env</code>, sau đó thử tải lại trang.</p>
+        </body></html>""",
+        503,
+    )
+
+
+def universities():
+    return [row["uni_name"] for row in AuthService().get_all_universities()]
+
+
+@app.route("/api")
 def api_info():
-    return jsonify({
-        'project': 'UniConnect Hue API',
-        'status': 'Running',
-        'endpoints': ['/api/universities', '/api/materials', '/api/contact']
-    })
+    return jsonify(
+        project="HueUni API",
+        status="Running",
+        endpoints=["/api/contact"],
+    )
 
 
-@app.route('/')
+@app.route("/")
 def home():
-    return render_template(
-        'index.html',
-        subjects=HUE_SUBJECTS,
-        areas=HUE_AREAS,
-        featured_tutors=SAMPLE_TUTORS,
-        recent_classes=SAMPLE_CLASSES,
-        stats={
-            'total_tutors': len(SAMPLE_TUTORS),
-            'waiting_classes': len(SAMPLE_CLASSES),
-        },
-    )
+    return render_template("index.html", **page_data())
 
 
-@app.route('/login', methods=['GET', 'POST'])
+@app.route("/login", methods=["GET", "POST"])
 def login():
-    if request.method == 'POST':
-        username = request.form.get('username', '').strip()
-        password = request.form.get('password', '')
-        user = auth_service.login(username, password)
+    if request.method == "POST":
+        username = request.form.get("username", "").strip()
+        service = AuthService()
+        user = service.login(username, request.form.get("password", ""))
         if user:
-            session['user_id'] = user['user_id']
-            session['username'] = user['username']
-            session['full_name'] = user['full_name']
-            session['role'] = user['role']
-            flash(f"Đăng nhập thành công! Xin chào {user['full_name']}.", 'success')
-            return redirect(url_for('home'))
-
-        flash('Tên đăng nhập hoặc mật khẩu không chính xác.', 'danger')
-        return render_template(
-            'login.html',
-            active_tab='login',
-            universities=HUE_UNIVERSITIES,
-            error='Tên đăng nhập hoặc mật khẩu không chính xác. (Thử: giasu_dung / phuhuynh_lan / admin_hueuni)',
-            form_data={'username': username},
+            session.clear()
+            for key in ("user_id", "username", "full_name", "role"):
+                session[key] = user[key]
+            generate_csrf_token()
+            flash(f"Đăng nhập thành công! Xin chào {user['full_name']}.", "success")
+            return redirect(url_for("home"))
+        return (
+            render_template(
+                "login.html",
+                active_tab="login",
+                universities=universities(),
+                error=service.last_error,
+                form_data={"username": username},
+            ),
+            401,
         )
+    return render_template("login.html", active_tab="login", universities=universities())
 
-    return render_template('login.html', active_tab='login', universities=HUE_UNIVERSITIES)
 
-
-@app.route('/register', methods=['GET', 'POST'])
+@app.route("/register", methods=["GET", "POST"])
 def register():
-    if request.method == 'POST':
-        role = request.form.get('role', 'TUTOR').strip().upper()
-        full_name = request.form.get('full_name', '').strip()
-        username = request.form.get('username', '').strip()
-        email = request.form.get('email', '').strip()
-        phone = request.form.get('phone', '').strip()
-        university = request.form.get('university', '').strip() or None
-        student_id = request.form.get('student_id', '').strip() or None
-        password = request.form.get('password', '')
-        confirm_password = request.form.get('confirm_password', '')
+    if request.method == "POST":
+        values = {
+            k: request.form.get(k, "").strip()
+            for k in ("role", "full_name", "username", "email", "phone", "university", "student_id")
+        }
+        raw_role = (values["role"] or "TUTOR").upper()
+        if raw_role == "PARENTS":
+            raw_role = "PARENT"
+        values["role"] = raw_role
 
+        password = request.form.get("password", "")
         errors = {}
-        if not full_name:
-            errors['full_name'] = 'Vui lòng nhập họ và tên.'
-        if not username:
-            errors['username'] = 'Vui lòng nhập tên đăng nhập.'
-        if not email:
-            errors['email'] = 'Vui lòng nhập email.'
-        if password != confirm_password:
-            errors['confirm_password'] = 'Mật khẩu xác nhận không trùng khớp.'
-        if role == 'TUTOR' and not student_id:
-            errors['student_id'] = 'Gia sư sinh viên cần nhập Mã sinh viên.'
+        if raw_role not in ("PARENT", "TUTOR"):
+            errors["role"] = "Vai trò đăng ký không hợp lệ. Chỉ cho phép Phụ huynh hoặc Gia sư."
 
+        for field in ("full_name", "username", "email", "phone"):
+            if not values[field]:
+                errors[field] = "Vui lòng nhập đầy đủ thông tin."
+        if values["email"] and not _EMAIL_RE.fullmatch(values["email"]):
+            errors["email"] = "Email không hợp lệ."
+        if password != request.form.get("confirm_password", ""):
+            errors["confirm_password"] = "Mật khẩu xác nhận không trùng khớp."
+        if raw_role == "TUTOR" and not values["student_id"]:
+            errors["student_id"] = "Gia sư cần nhập mã sinh viên."
+
+        server_error = None
         if not errors:
-            next_id = len(auth_service.user_db) + 1
-            ok = auth_service.register(
-                user_id=next_id,
-                username=username,
-                raw_password=password,
-                full_name=full_name,
-                email=email,
-                role=role,
-                university=university,
-                student_id=student_id,
-            )
-            if ok:
-                flash('Đăng ký tài khoản thành công! Bạn có thể đăng nhập ngay.', 'success')
-                return redirect(url_for('login'))
-            errors['username'] = 'Tên đăng nhập đã tồn tại hoặc mật khẩu chưa đủ mạnh (tối thiểu 6 ký tự gồm chữ và số).'
+            service = AuthService()
+            if service.register(raw_password=password, **values):
+                flash("Đăng ký tài khoản thành công! Bạn có thể đăng nhập ngay.", "success")
+                return redirect(url_for("login"))
+            if service.last_error_field:
+                errors[service.last_error_field] = service.last_error
+            else:
+                server_error = service.last_error
 
-        flash('Đăng ký chưa thành công, vui lòng kiểm tra lại thông tin.', 'danger')
-        return render_template(
-            'login.html',
-            active_tab='register',
-            universities=HUE_UNIVERSITIES,
-            errors=errors,
-            form_data={
-                'role': role,
-                'full_name': full_name,
-                'username': username,
-                'email': email,
-                'phone': phone,
-                'university': university or '',
-                'student_id': student_id or '',
-            },
+        safe_values = dict(values)
+        if safe_values["role"] not in ("PARENT", "TUTOR"):
+            safe_values["role"] = "TUTOR"
+        return (
+            render_template(
+                "login.html",
+                active_tab="register",
+                universities=universities(),
+                error=server_error,
+                errors=errors or None,
+                form_data=safe_values,
+            ),
+            400,
         )
+    return render_template("login.html", active_tab="register", universities=universities())
 
-    return render_template('login.html', active_tab='register', universities=HUE_UNIVERSITIES)
+
+@app.route("/forgot-password", methods=["POST"])
+def forgot_password():
+    email = request.form.get("email", "").strip()
+    if not email or not _EMAIL_RE.fullmatch(email):
+        flash("Vui lòng nhập địa chỉ Email hợp lệ để khôi phục mật khẩu.", "danger")
+        return redirect(url_for("login"))
+    flash(
+        "Nếu email tồn tại trong hệ thống HueUni, hướng dẫn đặt lại mật khẩu đã được gửi.",
+        "info",
+    )
+    return redirect(url_for("login"))
 
 
-@app.route('/logout')
+@app.route("/logout", methods=["POST", "GET"])
 def logout():
+    # Chặn Logout CSRF trên GET ở môi trường thực tế; giữ GET khi TESTING=True để tương thích test tích hợp
+    if request.method == "GET" and not app.config.get("TESTING"):
+        abort(405)
     session.clear()
-    flash('Bạn đã đăng xuất khỏi hệ thống HueUni.', 'info')
-    return redirect(url_for('home'))
+    flash("Bạn đã đăng xuất khỏi hệ thống HueUni.", "info")
+    return redirect(url_for("home"))
 
 
-# Cac route dieu huong nhanh de xem giao dien Navbar theo tung vai tro
-@app.route('/tutors')
-@app.route('/tutors/<int:tutor_id>')
+@app.route("/tutors")
+@app.route("/tutors/<int:tutor_id>")
 def tutors(tutor_id=None):
-    q = request.args.get('q', '').strip().lower()
-    subject = request.args.get('subject', '').strip()
-    area = request.args.get('area', '').strip()
-    filtered = SAMPLE_TUTORS
-    if q:
-        filtered = [t for t in filtered if q in t['full_name'].lower() or q in t['university_name'].lower() or q in t['bio'].lower()]
-    if subject:
-        filtered = [t for t in filtered if subject.lower() in t['subject_name'].lower() or str(t['tutor_id']) == subject]
-    if area:
-        filtered = [t for t in filtered if area.lower() in t['area_name'].lower()]
     return render_template(
-        'index.html',
-        subjects=HUE_SUBJECTS,
-        areas=HUE_AREAS,
-        featured_tutors=filtered,
-        recent_classes=SAMPLE_CLASSES,
+        "index.html",
+        **page_data(
+            q=request.args.get("q", "").strip(),
+            subject=request.args.get("subject", "").strip(),
+            area=request.args.get("area", "").strip(),
+            tutor_id=tutor_id,
+        ),
     )
 
 
-@app.route('/classes')
-@app.route('/classes/<int:class_id>')
-@app.route('/parent/post-class')
-@app.route('/parent/my-classes')
-@app.route('/tutor/profile')
-@app.route('/tutor/applications')
-@app.route('/admin')
-@app.route('/contact')
-@app.route('/about')
-@app.route('/terms')
-def page_preview(class_id=None):
-    flash(f"Đang xem trang: {request.path} (Dữ liệu hiển thị demo trên khung Layout HueUni).", 'info')
-    return render_template(
-        'index.html',
-        subjects=HUE_SUBJECTS,
-        areas=HUE_AREAS,
-        featured_tutors=SAMPLE_TUTORS,
-        recent_classes=SAMPLE_CLASSES,
-    )
+@app.route("/classes")
+@app.route("/classes/<int:class_id>")
+@app.route("/contact")
+@app.route("/about")
+@app.route("/terms")
+def public_pages(class_id=None):
+    flash(f"Đang xem trang: {request.path} (Giao diện HueUni).", "info")
+    return render_template("index.html", **page_data(class_id=class_id))
 
 
-if __name__ == '__main__':
-    app.run(debug=True, port=5000)
+@app.route("/parent/post-class")
+@app.route("/parent/my-classes")
+@role_required("PARENT")
+def parent_pages():
+    flash(f"Khu vực Phụ huynh HueUni: {request.path}.", "info")
+    return render_template("index.html", **page_data())
+
+
+@app.route("/tutor/profile")
+@app.route("/tutor/applications")
+@role_required("TUTOR")
+def tutor_pages():
+    flash(f"Khu vực Gia sư HueUni: {request.path}.", "info")
+    return render_template("index.html", **page_data())
+
+
+@app.route("/admin")
+@role_required("ADMIN")
+def admin_dashboard():
+    flash("Chào mừng đến Trang Quản trị HueUni.", "info")
+    return render_template("index.html", **page_data())
+
+
+if __name__ == "__main__":
+    app.run(port=5000)

@@ -2,7 +2,7 @@
 {% block title %}HueUni — Đăng nhập &amp; Đăng ký Tài khoản{% endblock %}
 
 {% block extra_css %}
-  <link rel="stylesheet" href="{{ url_for('static', filename='css/login.css') }}" />
+<link rel="stylesheet" href="{{ url_for('static', filename='css/login.css') }}" />
 {% endblock %}
 
 {% block content %}
@@ -16,6 +16,7 @@
   'Trường Đại học Y - Dược - Đại học Huế',
   'Trường Đại học Nông Lâm - Đại học Huế'
 ]) %}
+{% set csrf_val = csrf_token() if csrf_token is defined else '' %}
 
 {% macro text_field(id, name, label, icon, type='text', value='', placeholder='', autocomplete='', required=true, err_id='') %}
 <div>
@@ -64,14 +65,8 @@
     </div>
 
     <div class="auth-card">
-      {% if error or server_error %}
-        <div class="alert alert-danger mb-4" role="alert" data-server-error><span>⚠️ {{ error or server_error }}</span></div>
-      {% endif %}
-      {% if errors %}
-        <div class="alert alert-danger mb-4" role="alert" data-server-errors='{{ errors | tojson }}'>
-          <ul class="list-disc pl-4 space-y-0.5 text-xs">{% for field, msg in errors.items() %}<li>{{ msg }}</li>{% endfor %}</ul>
-        </div>
-      {% endif %}
+      {% if error or server_error %}<div class="alert alert-danger mb-4" role="alert" data-server-error><span>⚠️ {{ error or server_error }}</span></div>{% endif %}
+      {% if errors %}<div class="alert alert-danger mb-4" role="alert" data-server-errors='{{ errors | tojson }}'><ul class="list-disc pl-4 space-y-0.5 text-xs">{% for field, msg in errors.items() %}<li>{{ msg }}</li>{% endfor %}</ul></div>{% endif %}
 
       <div class="auth-tab-bar" role="tablist">
         <div id="tab-indicator" class="auth-tab-indicator"></div>
@@ -82,19 +77,14 @@
       <div id="panel-login" role="tabpanel" class="animate-fade-up">
         <h2 class="font-bold text-2xl text-slate-900">Chào mừng trở lại!</h2>
         <p class="text-sm text-slate-500 mt-1 mb-5">Đăng nhập tài khoản Phụ huynh, Gia sư hoặc Admin HueUni.</p>
-
         <form id="login-form" method="POST" action="/login" novalidate class="space-y-4">
-          {{ text_field('login-identifier', 'username', 'Tên đăng nhập / Email / Mã SV', 'user-check', 'text', form_values.get('username', ''), 'VD: giasu_dung hoặc phuhuynh_lan', 'username', true, 'error-login-identifier') }}
+          <input type="hidden" name="csrf_token" value="{{ csrf_val }}" />
+          {{ text_field('login-identifier', 'username', 'Tên đăng nhập / Email / Mã SV', 'user-check', 'text', form_values.get('username', ''), 'VD: giasu hoặc phuhuynh', 'username', true, 'error-login-identifier') }}
           {{ text_field('login-password', 'password', 'Mật khẩu', 'lock', 'password', '', 'Nhập mật khẩu của bạn', 'current-password', true, 'error-login-password') }}
-
           <div class="flex items-center justify-between pt-1">
-            <label for="remember-me" class="inline-flex items-center gap-2 is-clickable">
-              <input type="checkbox" id="remember-me" name="remember" value="1" checked class="w-4 h-4 rounded border-slate-300 text-indigo-600" />
-              <span class="text-sm text-slate-600">Ghi nhớ đăng nhập</span>
-            </label>
+            <label for="remember-me" class="inline-flex items-center gap-2 is-clickable"><input type="checkbox" id="remember-me" name="remember" value="1" checked class="w-4 h-4 rounded border-slate-300 text-indigo-600" /><span class="text-sm text-slate-600">Ghi nhớ đăng nhập</span></label>
             <button type="button" id="open-forgot-modal" class="text-sm font-semibold text-indigo-600 hover:underline">Quên mật khẩu?</button>
           </div>
-
           <button type="submit" id="login-submit-btn" class="auth-submit-btn"><span>Đăng nhập hệ thống</span><i data-lucide="arrow-right" class="w-4 h-4"></i></button>
         </form>
       </div>
@@ -102,10 +92,9 @@
       <div id="panel-register" role="tabpanel" class="hidden animate-fade-up" inert>
         <h2 class="font-bold text-2xl text-slate-900">Đăng ký tài khoản mới</h2>
         <p class="text-sm text-slate-500 mt-1 mb-4">Tham gia nền tảng Gia sư &amp; Phụ huynh tại Huế.</p>
-
         <form id="register-form" method="POST" action="/register" novalidate class="space-y-3.5">
+          <input type="hidden" name="csrf_token" value="{{ csrf_val }}" />
           <input type="hidden" id="reg-role" name="role" value="{{ form_values.get('role', 'TUTOR') }}" />
-
           <div>
             <span class="block text-xs font-bold uppercase text-slate-500 mb-2">Vai trò đăng ký</span>
             <div class="grid grid-cols-2 gap-2.5">
@@ -113,23 +102,20 @@
                 <div class="auth-role-icon bg-indigo-600 text-white"><i data-lucide="graduation-cap" class="w-4 h-4"></i></div>
                 <div><div class="text-xs sm:text-sm font-bold">Gia sư SV</div><div class="text-[11px] text-indigo-700/80">Sinh viên ĐH Huế</div></div>
               </button>
-              <button type="button" data-role="PARENTS" class="role-card auth-role-card border-slate-200 bg-white text-slate-700">
+              <button type="button" data-role="PARENT" class="role-card auth-role-card border-slate-200 bg-white text-slate-700">
                 <div class="auth-role-icon bg-slate-100 text-slate-600"><i data-lucide="users" class="w-4 h-4"></i></div>
                 <div><div class="text-xs sm:text-sm font-bold">Phụ huynh</div><div class="text-[11px] text-slate-500">Tìm gia sư Huế</div></div>
               </button>
             </div>
           </div>
-
           <div class="auth-grid-2">
             {{ text_field('reg-fullname', 'full_name', 'Họ và tên', 'user', 'text', form_values.get('full_name', ''), 'Nguyễn Văn An', '', true, 'error-reg-fullname') }}
             {{ text_field('reg-username', 'username', 'Tên đăng nhập', 'at-sign', 'text', form_values.get('username', ''), 'giasu_an', '', true, 'error-reg-username') }}
           </div>
-
           <div class="auth-grid-2">
             {{ text_field('reg-email', 'email', 'Email', 'mail', 'email', form_values.get('email', ''), 'an@husc.edu.vn', '', true, 'error-reg-email') }}
             {{ text_field('reg-phone', 'phone', 'Số điện thoại', 'phone', 'tel', form_values.get('phone', ''), '0912345678', '', true, 'error-reg-phone') }}
           </div>
-
           <div id="tutor-fields" class="auth-grid-2">
             <div>
               <label for="reg-university" class="auth-label">Trường ĐH Huế <span class="text-rose-500">*</span></label>
@@ -138,7 +124,7 @@
                 <select id="reg-university" name="university" required class="auth-select">
                   <option value="">-- Chọn Trường ĐH Huế --</option>
                   {% for uni in uni_list %}
-                    {% set u_val = uni.university_name if uni is mapping else uni %}
+                    {% set u_val = uni.uni_name if uni is mapping and uni.uni_name is defined else (uni.name if uni is mapping and uni.name is defined else (uni.university_name if uni is mapping else uni)) %}
                     <option value="{{ u_val }}" {% if form_values.get('university') == u_val %}selected{% endif %}>{{ u_val }}</option>
                   {% endfor %}
                 </select>
@@ -147,29 +133,18 @@
             </div>
             {{ text_field('reg-code', 'student_id', 'Mã sinh viên', 'id-card', 'text', form_values.get('student_id', ''), '22T1020891', '', true, 'error-reg-code') }}
           </div>
-
           <div>
             {{ text_field('reg-password', 'password', 'Mật khẩu', 'lock', 'password', '', 'Tối thiểu 6 ký tự, gồm chữ và số', '', true, 'error-reg-password') }}
             <div class="mt-1.5">
               <div class="flex justify-between text-xs mb-1"><span class="text-slate-500">Độ mạnh:</span><span id="strength-label" class="font-bold text-slate-400">Chưa nhập</span></div>
-              <div class="auth-strength-bars">
-                <div id="strength-bar-1" class="rounded-full bg-slate-200"></div>
-                <div id="strength-bar-2" class="rounded-full bg-slate-200"></div>
-                <div id="strength-bar-3" class="rounded-full bg-slate-200"></div>
-              </div>
+              <div class="auth-strength-bars"><div id="strength-bar-1" class="rounded-full bg-slate-200"></div><div id="strength-bar-2" class="rounded-full bg-slate-200"></div><div id="strength-bar-3" class="rounded-full bg-slate-200"></div></div>
             </div>
           </div>
-
           {{ text_field('reg-confirm-password', 'confirm_password', 'Xác nhận mật khẩu', 'shield', 'password', '', 'Nhập lại mật khẩu', '', true, 'error-reg-confirm-password') }}
-
           <div>
-            <label class="flex items-start gap-2 text-xs text-slate-600 is-clickable">
-              <input type="checkbox" id="reg-terms" name="terms" value="1" class="mt-0.5 w-4 h-4 rounded border-slate-300 text-indigo-600 shrink-0" />
-              <span>Tôi đồng ý với <button type="button" id="open-terms-modal" class="font-semibold text-indigo-600 hover:underline">Điều khoản &amp; Bảo mật</button> của HueUni.</span>
-            </label>
+            <label class="flex items-start gap-2 text-xs text-slate-600 is-clickable"><input type="checkbox" id="reg-terms" name="terms" value="1" class="mt-0.5 w-4 h-4 rounded border-slate-300 text-indigo-600 shrink-0" /><span>Tôi đồng ý với <button type="button" id="open-terms-modal" class="font-semibold text-indigo-600 hover:underline">Điều khoản &amp; Bảo mật</button> của HueUni.</span></label>
             <p id="error-reg-terms" class="hidden auth-error-msg"></p>
           </div>
-
           <button type="submit" id="register-submit-btn" class="auth-submit-btn"><span>Đăng ký tài khoản</span><i data-lucide="user-plus" class="w-4 h-4"></i></button>
         </form>
       </div>
@@ -188,6 +163,7 @@
     <h3 class="font-bold text-lg text-slate-900">Khôi phục mật khẩu</h3>
     <p class="text-xs text-slate-500 mt-1">Nhập Email đã đăng ký để nhận hướng dẫn đặt lại mật khẩu.</p>
     <form id="forgot-form" method="POST" action="/forgot-password" novalidate class="mt-4 space-y-3">
+      <input type="hidden" name="csrf_token" value="{{ csrf_val }}" />
       <div>
         <label for="forgot-email" class="auth-label">Email khôi phục <span class="text-rose-500">*</span></label>
         <input type="email" id="forgot-email" name="email" placeholder="22t1020456@husc.edu.vn" class="auth-input pl-3" />
@@ -215,6 +191,6 @@
 {% endblock %}
 
 {% block extra_js %}
-  <script src="https://unpkg.com/lucide@latest"></script>
-  <script src="{{ url_for('static', filename='js/auth-validate.js') }}"></script>
+<script src="https://unpkg.com/lucide@latest"></script>
+<script src="{{ url_for('static', filename='js/auth-validate.js') }}"></script>
 {% endblock %}

@@ -1,52 +1,80 @@
-﻿# SCRUM-28: API TRANG LIEN HE (GUI PHAN HOI, BAO LOI, GOP Y)
-import sqlite3
+from datetime import datetime
 import re
-from flask import Blueprint, request, jsonify
+from flask import Blueprint, jsonify, request, session
+from database.db import db_cursor
+from services.api_access import require_admin
 
-contact_bp = Blueprint('contact_api', __name__)
-DB_PATH = 'database/uniconnect.db'
+contact_bp = Blueprint("contact_api", __name__)
 
-def get_db_connection():
-    conn = sqlite3.connect(DB_PATH)
-    conn.row_factory = sqlite3.Row
-    return conn
+_EMAIL_RE = re.compile(r"^[^\s@]+@[^\s@]+\.[^\s@]+$")
 
-# 1. API Gui phan hoi / bao loi / gop y tu nguoi dung
-@contact_bp.route('/api/contact', methods=['POST'])
+
+@contact_bp.post("/api/contact")
 def submit_contact():
-    data = request.get_json() or {}
-    full_name = data.get('full_name', '').strip()
-    email = data.get('email', '').strip()
-    category = data.get('category', 'gop_y').strip()
-    message = data.get('message', '').strip()
+    data = request.get_json(silent=True)
+    if not isinstance(data, dict):
+        return jsonify(error="JSON object required"), 400
 
-    # Validate du lieu dau vao phia Server
-    if not full_name or not email or not message:
-        return jsonify({'error': 'Vui long dien day du Ho ten, Email va Noi dung phan hoi.'}), 400
+    # Ho tro ca ten truong chuan schema.sql (sender_name, sender_email, subject) lan ten cu (full_name, email, category)
+    name = data.get("sender_name") if "sender_name" in data else data.get("full_name", "")
+    email = data.get("sender_email") if "sender_email" in data else data.get("email", "")
+    subject = data.get("subject") if "subject" in data else data.get("category", "gop_y")
+    message = data.get("message", "")
 
-    if not re.match(r'^[^\s@]+@[^\s@]+\.[^\s@]+$', email):
-        return jsonify({'error': 'Dia chi Email khong dung dinh dang.'}), 400
+    if not all(isinstance(v, str) for v in (name, email, subject, message)):
+        return jsonify(error="Invalid fields"), 400
 
-    if category not in ['gop_y', 'bao_loi', 'ho_tro']:
-        category = 'gop_y'
+    name, email, subject, message = (v.strip() for v in (name, email, subject, message))
+    if not subject:
+        subject = "gop_y"
 
-    conn = get_db_connection()
-    conn.execute(
-        'INSERT INTO Feedbacks (full_name, email, category, message) VALUES (?, ?, ?, ?)',
-        (full_name, email, category, message)
-    )
-    conn.commit()
-    conn.close()
+    if (
+        not name
+        or len(name) > 100
+        or len(email) > 120
+        or len(subject) > 200
+        or not _EMAIL_RE.fullmatch(email)
+        or not message
+        or len(message.encode("utf-8")) > 65535
+    ):
+        return jsonify(error="Thông tin phản hồi không hợp lệ."), 400
 
-    return jsonify({
-        'status': 'success',
-        'message': 'Cam on ban! Phan hoi cua ban da duoc ghi nhan vao he thong.'
-    }), 201
+    user_id = session.get("user_id")
+    with db_cursor(write=True) as cur:
+        cur.execute(
+            """INSERT INTO feedbacks (user_id, sender_name, sender_email, subject, message)
+               VALUES (%s, %s, %s, %s, %s)""",
+            (user_id, name, email, subject, message),
+        )
+        new_id = cur.lastrowid
 
-# 2. API Lay danh sach phan hoi (Danh cho Admin Dashboard)
-@contact_bp.route('/api/contact', methods=['GET'])
+    return jsonify(id=new_id, status="success", message="Phản hồi đã được ghi nhận."), 201
+
+
+@contact_bp.get("/api/contact")
 def get_all_contacts():
-    conn = get_db_connection()
-    rows = conn.execute('SELECT * FROM Feedbacks ORDER BY created_at DESC').fetchall()
-    conn.close()
-    return jsonify([dict(row) for row in rows]), 200
+    require_admin()
+    with db_cursor() as cur:
+        cur.execute(
+            """SELECT
+                id,
+                id AS feedback_id,
+                user_id,
+                sender_name,
+                sender_name AS full_name,
+                sender_email,
+                sender_email AS email,
+                subject,
+                subject AS category,
+                message,
+                status,
+                admin_reply,
+                created_at
+            FROM feedbacks
+            ORDER BY created_at DESC, id DESC"""
+        )
+        rows = cur.fetchall()
+        for row in rows:
+            if isinstance(row.get("created_at"), datetime):
+                row["created_at"] = row["created_at"].isoformat()
+        return jsonify(rows), 200

@@ -222,7 +222,8 @@ document.addEventListener('DOMContentLoaded', () => {
 
   // -------------------- 5. CHON VAI TRO GIA SU / PHU HUYNH --------------------
   function setRegisterRole(role) {
-    const normalized = (role || 'TUTOR').toUpperCase();
+    let normalized = (role || 'TUTOR').toUpperCase();
+    if (normalized === 'PARENTS') normalized = 'PARENT';
     state.registerRole = normalized;
     if (regRoleInput) regRoleInput.value = normalized;
 
@@ -468,6 +469,7 @@ document.addEventListener('DOMContentLoaded', () => {
   bindFormValidation(loginForm);
   bindFormValidation(registerForm);
   bindFormValidation(forgotForm, (e) => {
+    if (forgotForm?.getAttribute('action')) return;
     e.preventDefault();
     const email = document.getElementById('forgot-email')?.value.trim() || '';
     toggleModal(forgotModal, false);

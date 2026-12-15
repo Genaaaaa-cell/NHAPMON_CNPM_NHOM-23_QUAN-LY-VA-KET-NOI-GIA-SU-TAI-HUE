@@ -1,3 +1,4 @@
+from functools import wraps
 import re
 from mysql.connector import IntegrityError, errorcode
 from werkzeug.security import check_password_hash, generate_password_hash
@@ -215,3 +216,43 @@ class AuthService:
                 "SELECT id AS subject_id, name AS subject_name FROM subjects ORDER BY name, id"
             )
             return cur.fetchall()
+from functools import wraps
+from flask import abort, flash, jsonify, redirect, request, session, url_for
+
+
+def _wants_json_response():
+    return request.is_json or request.path.startswith("/api/")
+
+
+def login_required(view_func):
+    @wraps(view_func)
+    def decorated(*args, **kwargs):
+        # Đổi 'user_id' cho khớp với key session đăng nhập trong app.py
+        if not session.get("user_id"):
+            if _wants_json_response():
+                return jsonify({"error": "Vui lòng đăng nhập để tiếp tục."}), 401
+            flash("Vui lòng đăng nhập để truy cập trang này.", "warning")
+            return redirect(url_for("login", next=request.full_path))
+        return view_func(*args, **kwargs)
+
+    return decorated
+
+
+def role_required(*roles):
+    allowed_roles = {str(r).strip().upper() for r in roles}
+
+    def decorator(view_func):
+        @wraps(view_func)
+        @login_required
+        def decorated(*args, **kwargs):
+            # Đổi 'role' / 'user_role' cho khớp với key lưu vai trò trong session
+            current_role = (session.get("role") or session.get("user_role") or "").strip().upper()
+            if current_role not in allowed_roles:
+                if _wants_json_response():
+                    return jsonify({"error": "Bạn không có quyền truy cập chức năng này."}), 403
+                abort(403)
+            return view_func(*args, **kwargs)
+
+        return decorated
+
+    return decorator

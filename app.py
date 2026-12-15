@@ -1,4 +1,5 @@
 # HUEUNI - Flask / MySQL
+from services.auth_service import AuthService, login_required, role_required
 from collections import defaultdict
 import hmac
 import os
@@ -327,3 +328,19 @@ def admin_dashboard():
 
 if __name__ == "__main__":
     app.run(port=5000)
+@app.route("/admin")
+@role_required("ADMIN")
+def admin_home():
+    ...
+
+
+@app.route("/parent/<path:subpath>")
+@role_required("PARENT")
+def parent_routes(subpath):
+    ...
+
+
+@app.route("/tutor/<path:subpath>")
+@role_required("TUTOR")
+def tutor_routes(subpath):
+    ...

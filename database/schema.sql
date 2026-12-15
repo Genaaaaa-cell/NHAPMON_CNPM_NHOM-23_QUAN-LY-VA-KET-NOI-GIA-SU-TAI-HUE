@@ -1,4 +1,4 @@
--- ============================================================================
+ -- ============================================================================
 -- HUEUNI - NỀN TẢNG QUẢN LÝ VÀ KẾT NỐI GIA SƯ TẠI HUẾ
 -- THIẾT KẾ CƠ SỞ DỮ LIỆU CHUẨN NGHỆP VỤ (DATABASE SCHEMA & SAMPLE DATA)
 -- Nhóm 23 - Nhập môn Công nghệ Phần mềm

@@ -1,4 +1,5 @@
 # HUEUNI - Flask / MySQL
+from services.class_application_service import apply_for_class as apply_for_class_service
 from collections import defaultdict
 import hmac
 import os
@@ -11,7 +12,12 @@ import click
 from flask import Flask, abort, flash, jsonify, redirect, render_template, request, session, url_for
 from mysql.connector import Error as MySQLError
 
-from services.class_service import create_class_post, get_class_form_options
+from services.class_service import (
+    create_class_post,
+    get_class_form_options,
+    get_open_classes,
+    get_class_detail,
+)
 
 from services.auth_service import login_required
 from services.password_service import handle_change_password
@@ -334,15 +340,60 @@ def tutor_detail(tutor_id):
         abort(404)
     return render_template("tutor_detail.html", **detail_data)
 
-
 @app.route("/classes")
+def classes_list():
+    subject_id = request.args.get("subject", "").strip()
+    area_id = request.args.get("area", "").strip()
+
+    classes = get_open_classes(subject_id, area_id)
+    subjects, areas = get_class_form_options()
+
+    return render_template(
+        "classes.html",
+        classes=classes,
+        subjects=subjects,
+        areas=areas,
+        filters={
+            "subject": subject_id,
+            "area": area_id,
+        },
+    )
+
+
 @app.route("/classes/<int:class_id>")
+def class_detail(class_id):
+    class_info = get_class_detail(class_id)
+
+    if class_info is None:
+        abort(404)
+
+    return render_template(
+        "class_detail.html",
+        class_info=class_info,
+    )
+
+
+@app.route("/classes/<int:class_id>/apply", methods=["POST"])
+@role_required("TUTOR")
+def apply_for_class(class_id):
+    user_id = session.get("user_id")
+
+    success, message = apply_for_class_service(user_id, class_id)
+
+    if success:
+        flash(message, "success")
+    else:
+        flash(message, "warning")
+
+    return redirect(url_for("class_detail", class_id=class_id))
+
+
 @app.route("/contact")
 @app.route("/about")
 @app.route("/terms")
-def public_pages(class_id=None):
+def public_pages():
     flash(f"Đang xem trang: {request.path} (Giao diện HueUni).", "info")
-    return render_template("index.html", **page_data(class_id=class_id))
+    return render_template("index.html", **page_data())
 
 
 @app.route("/parent/post-class")

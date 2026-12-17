@@ -16,6 +16,7 @@ from database.db import init_db
 from services.api_access import is_api_request, role_required
 from services.auth_service import AuthService
 from services.catalog import page_data
+from services.matching_service import build_tutors_page_data
 from services.contact_api import contact_bp
 
 app = Flask(__name__)
@@ -279,17 +280,13 @@ def logout():
 
 
 @app.route("/tutors")
+def tutors():
+    return render_template("tutors.html", **build_tutors_page_data(request.args))
+
+
 @app.route("/tutors/<int:tutor_id>")
-def tutors(tutor_id=None):
-    return render_template(
-        "index.html",
-        **page_data(
-            q=request.args.get("q", "").strip(),
-            subject=request.args.get("subject", "").strip(),
-            area=request.args.get("area", "").strip(),
-            tutor_id=tutor_id,
-        ),
-    )
+def tutor_detail(tutor_id):
+    return render_template("index.html", **page_data(tutor_id=tutor_id))
 
 
 @app.route("/classes")

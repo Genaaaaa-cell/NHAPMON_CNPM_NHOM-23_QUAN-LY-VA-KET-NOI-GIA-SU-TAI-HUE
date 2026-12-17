@@ -25,6 +25,12 @@ from services.auth_service import AuthService
 from services.catalog import page_data
 from services.matching_service import build_tutors_page_data
 from services.contact_api import contact_bp
+from services.tutor_profile_service import (
+    get_tutor_profile_by_user_id,
+    get_tutor_profile_form_options,
+    update_tutor_profile_info,
+    upload_student_card,
+)
 
 app = Flask(__name__)
 
@@ -40,6 +46,7 @@ app.config.update(
     SESSION_COOKIE_HTTPONLY=True,
     SESSION_COOKIE_SAMESITE="Lax",
     SESSION_COOKIE_SECURE=os.getenv("FLASK_COOKIE_SECURE", "").lower() in ("1", "true", "yes"),
+    MAX_CONTENT_LENGTH=10 * 1024 * 1024,
 )
 
 app.register_blueprint(contact_bp)
@@ -147,6 +154,14 @@ def forbidden_error(exc):
         return jsonify(error="Bạn không có quyền truy cập tài nguyên này."), 403
     flash("Bạn không có quyền truy cập chức năng này.", "danger")
     return redirect(url_for("home"))
+
+
+@app.errorhandler(413)
+def request_entity_too_large(exc):
+    if is_api_request():
+        return jsonify(error="Dung lượng tệp tải lên vượt quá giới hạn tối đa 2MB."), 413
+    flash("Dung lượng tệp tải lên vượt quá giới hạn cho phép (tối đa 2MB).", "danger")
+    return redirect(request.referrer or url_for("tutor_profile"))
 
 
 @app.errorhandler(MySQLError)
@@ -330,7 +345,41 @@ def parent_pages():
     return render_template("index.html", **page_data())
 
 
-@app.route("/tutor/profile")
+@app.route("/tutor/profile", methods=["GET", "POST"])
+@role_required("TUTOR")
+def tutor_profile():
+    user_id = session.get("user_id")
+    status_code = 200
+
+    if request.method == "POST":
+        action = request.form.get("action", "").strip()
+        has_card_file = "student_card_image" in request.files
+
+        if action == "update_profile" and not has_card_file:
+            ok, msg = update_tutor_profile_info(user_id, request.form)
+            flash(msg, "success" if ok else "danger")
+            if ok:
+                return redirect(url_for("tutor_profile"))
+            status_code = 400
+        else:
+            ok, msg, _ = upload_student_card(user_id, request.files.get("student_card_image"))
+            flash(msg, "success" if ok else "danger")
+            if ok:
+                return redirect(url_for("tutor_profile"))
+            status_code = 400
+
+    profile = get_tutor_profile_by_user_id(user_id)
+    if not profile:
+        flash("Không tìm thấy hồ sơ gia sư cho tài khoản của bạn.", "danger")
+        return redirect(url_for("home"))
+
+    options = get_tutor_profile_form_options()
+    return (
+        render_template("tutor_profile.html", profile=profile, options=options),
+        status_code,
+    )
+
+
 @app.route("/tutor/applications")
 @role_required("TUTOR")
 def tutor_pages():

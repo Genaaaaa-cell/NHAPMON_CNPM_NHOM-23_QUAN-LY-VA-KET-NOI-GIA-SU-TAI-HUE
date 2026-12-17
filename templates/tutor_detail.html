@@ -1,0 +1,400 @@
+{% extends "layout.html" %}
+
+{% block title %}{{ tutor.full_name }} — Hồ sơ Gia sư HueUni{% endblock %}
+
+{% block extra_css %}
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/index.css') }}" />
+{% endblock %}
+
+{% block content %}
+  {% set user_role = (session.get('role') or '') | string | trim | upper %}
+  {% set is_parent = user_role in ['PARENT', 'PARENTS'] %}
+  {% set is_owner = session.get('user_id') == tutor.user_id %}
+
+  <div class="space-y-6">
+    <!-- BREADCRUMB -->
+    <nav class="flex flex-wrap items-center gap-2 text-xs text-slate-500" aria-label="Điều hướng phân cấp">
+      <a href="/" class="hover:text-blue-700 font-medium">Trang chủ</a>
+      <span aria-hidden="true">/</span>
+      <a href="/tutors" class="hover:text-blue-700 font-medium">Tìm gia sư</a>
+      <span aria-hidden="true">/</span>
+      <span class="text-slate-800 font-semibold">{{ tutor.full_name }}</span>
+    </nav>
+
+    <!-- 1. HERO THÔNG TIN CHÍNH GIA SƯ -->
+    <section class="hue-hero">
+      <div class="hue-hero-glow w-72 h-72 bg-sky-400 -top-20 -left-16"></div>
+      <div class="hue-hero-glow w-72 h-72 bg-indigo-400 -bottom-24 -right-12"></div>
+
+      <div class="relative z-10 flex flex-col lg:flex-row lg:items-center justify-between gap-6">
+        <div class="flex flex-col sm:flex-row sm:items-center gap-4">
+          <div class="w-16 h-16 sm:w-20 sm:h-20 rounded-2xl bg-gradient-to-br from-sky-400 to-teal-500 text-white font-extrabold text-2xl sm:text-3xl flex items-center justify-center shrink-0 shadow-md border-2 border-white/25">
+            {{ (tutor.full_name or 'GS')[:1] | upper }}
+          </div>
+
+          <div class="space-y-1.5">
+            <div class="flex flex-wrap items-center gap-2">
+              {% if tutor.is_verified %}
+                <span class="badge badge-success px-3 py-1 text-xs font-bold shadow-sm">
+                  ✓ Đã xác thực SV
+                </span>
+              {% elif tutor.verify_status == 'PENDING' %}
+                <span class="badge badge-warning px-3 py-1 text-xs font-semibold">
+                  ⏳ Đang chờ xác thực SV
+                </span>
+              {% else %}
+                <span class="badge badge-danger px-3 py-1 text-xs font-semibold">
+                  ✕ Chưa xác thực SV
+                </span>
+              {% endif %}
+
+              <span class="badge {{ tutor.availability_badge }} px-2.5 py-1 text-xs">
+                {{ tutor.availability_label }}
+              </span>
+            </div>
+
+            <h1 class="text-2xl sm:text-3xl font-extrabold tracking-tight leading-tight">
+              {{ tutor.full_name }}
+            </h1>
+
+            <p class="text-sm text-blue-100 flex flex-wrap items-center gap-x-3 gap-y-1">
+              <span>🏫 {{ tutor.university_name or 'Đại học Huế' }}</span>
+              {% if tutor.subject_name %}
+                <span>• 📘 {{ tutor.subject_name }}</span>
+              {% endif %}
+              {% if tutor.area_name %}
+                <span>• 📍 {{ tutor.area_name }}, TP. Huế</span>
+              {% endif %}
+            </p>
+          </div>
+        </div>
+
+        <div class="flex flex-col sm:items-end gap-2.5 shrink-0 bg-white/10 border border-white/20 rounded-2xl p-4 backdrop-blur-sm">
+          <div class="text-xs uppercase tracking-wider text-sky-100 font-semibold">Học phí tham khảo</div>
+          <div class="text-2xl sm:text-3xl font-extrabold text-white">
+            {{ "{:,.0f}".format(tutor.hourly_rate | float) }} ₫<span class="text-sm font-normal text-blue-100">/buổi</span>
+          </div>
+          <div class="flex flex-wrap items-center gap-2 pt-1">
+            {% if is_parent %}
+              <a href="/parent/post-class" class="btn btn-primary bg-emerald-500 hover:bg-emerald-600 border-0 text-white text-xs sm:text-sm">
+                ➕ Đăng tin tìm gia sư
+              </a>
+            {% elif is_owner %}
+              <a href="/tutor/profile" class="btn btn-primary bg-sky-500 hover:bg-sky-600 border-0 text-white text-xs sm:text-sm">
+                🪪 Cập nhật hồ sơ của tôi
+              </a>
+            {% elif not user_role %}
+              <a href="/login" class="btn btn-primary bg-emerald-500 hover:bg-emerald-600 border-0 text-white text-xs sm:text-sm">
+                🔑 Đăng nhập để kết nối
+              </a>
+            {% endif %}
+            <a href="/tutors" class="inline-flex items-center px-3.5 py-2 rounded-lg bg-white/15 hover:bg-white/25 text-white text-xs sm:text-sm font-semibold transition">
+              ← Danh sách gia sư
+            </a>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 2. NỘI DUNG CHI TIẾT (2 CỘT) -->
+    <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+      <!-- CỘT CHÍNH: HỒ SƠ, KINH NGHIỆM & NHẬN XÉT -->
+      <div class="lg:col-span-8 space-y-6">
+        <!-- Tóm tắt học vấn, môn dạy, khu vực, học phí -->
+        <section class="card space-y-4">
+          <h2 class="text-lg font-bold text-slate-900">Thông tin hồ sơ gia sư</h2>
+
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+            <div class="rounded-xl border border-slate-200 bg-slate-50 p-3.5">
+              <div class="text-xs font-semibold text-slate-500">🏫 Trường Đại học</div>
+              <div class="text-sm font-bold text-slate-900 mt-1">
+                {{ tutor.university_name or 'Chưa cập nhật trường' }}
+                {% if tutor.university_code %}
+                  <span class="text-xs font-semibold text-blue-700">({{ tutor.university_code }})</span>
+                {% endif %}
+              </div>
+            </div>
+
+            <div class="rounded-xl border border-slate-200 bg-slate-50 p-3.5">
+              <div class="text-xs font-semibold text-slate-500">📘 Môn giảng dạy chính</div>
+              <div class="text-sm font-bold text-slate-900 mt-1">
+                {{ tutor.subject_name or 'Chưa cập nhật môn học' }}
+              </div>
+              {% if tutor.education_level %}
+                <div class="text-xs text-slate-500 mt-0.5">Cấp học: {{ tutor.education_level }}</div>
+              {% endif %}
+            </div>
+
+            <div class="rounded-xl border border-slate-200 bg-slate-50 p-3.5">
+              <div class="text-xs font-semibold text-slate-500">📍 Khu vực dạy tại Huế</div>
+              <div class="text-sm font-bold text-slate-900 mt-1">
+                {{ tutor.area_name or 'TP. Huế' }}
+              </div>
+              <div class="text-xs text-slate-500 mt-0.5">Nhận dạy kèm tại nhà &amp; khu vực lân cận</div>
+            </div>
+
+            <div class="rounded-xl border border-slate-200 bg-slate-50 p-3.5">
+              <div class="text-xs font-semibold text-slate-500">💰 Học phí dự kiến</div>
+              <div class="text-sm font-bold text-blue-700 mt-1">
+                {{ "{:,.0f}".format(tutor.hourly_rate | float) }} ₫ / buổi
+              </div>
+              <div class="text-xs text-slate-500 mt-0.5">Minh bạch theo thỏa thuận lớp học</div>
+            </div>
+          </div>
+
+          {% if tutor.is_verified %}
+            <div class="rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 flex items-start gap-3">
+              <span class="text-lg leading-none mt-0.5" aria-hidden="true">🛡️</span>
+              <div class="text-xs text-emerald-900 leading-relaxed">
+                <strong class="font-bold">Huy hiệu Đã xác thực SV Đại học Huế:</strong>
+                Gia sư đã hoàn tất đối chiếu ảnh Thẻ sinh viên hợp lệ với Quản trị viên HueUni, đảm bảo đúng danh tính và trường theo học.
+              </div>
+            </div>
+          {% endif %}
+        </section>
+
+        <!-- Mô tả kinh nghiệm giảng dạy -->
+        <section class="card space-y-3">
+          <h2 class="text-lg font-bold text-slate-900">Giới thiệu &amp; Kinh nghiệm giảng dạy</h2>
+          {% if tutor.bio %}
+            <p class="text-sm text-slate-700 leading-relaxed whitespace-pre-line">{{ tutor.bio }}</p>
+          {% else %}
+            <p class="text-sm text-slate-500 italic">Gia sư chưa bổ sung mô tả chi tiết kinh nghiệm giảng dạy.</p>
+          {% endif %}
+        </section>
+
+        <!-- Đánh giá & Danh sách nhận xét từ bảng reviews -->
+        <section id="tutor-reviews" class="card space-y-5">
+          <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+            <div>
+              <h2 class="text-lg font-bold text-slate-900">Đánh giá &amp; Nhận xét từ Phụ huynh</h2>
+              <p class="text-xs text-slate-500 mt-0.5">
+                Tổng hợp phản hồi thực tế sau các buổi học trên hệ thống HueUni.
+              </p>
+            </div>
+            <span class="badge badge-warning px-3 py-1 text-sm self-start sm:self-auto">
+              ★ {{ "%.1f"|format(review_summary.avg_rating | float) }} / 5.0 ({{ review_summary.count }} nhận xét)
+            </span>
+          </div>
+
+          <!-- Tổng quan phân bố sao -->
+          <div class="grid grid-cols-1 sm:grid-cols-12 gap-4 items-center rounded-xl border border-slate-200 bg-slate-50 p-4">
+            <div class="sm:col-span-4 text-center sm:border-r sm:border-slate-200 sm:pr-4">
+              <div class="text-4xl font-extrabold text-slate-900">
+                {{ "%.1f"|format(review_summary.avg_rating | float) }}
+              </div>
+              {% set rounded_stars = (review_summary.avg_rating | float) | round(0, 'common') | int %}
+              <div class="text-amber-500 text-lg tracking-wide mt-1" aria-label="Điểm đánh giá {{ "%.1f"|format(review_summary.avg_rating | float) }} trên 5">
+                {% for i in range(1, 6) %}{% if i <= rounded_stars %}★{% else %}☆{% endif %}{% endfor %}
+              </div>
+              <div class="text-xs text-slate-500 mt-1">
+                {% if review_summary.count > 0 %}
+                  Dựa trên {{ review_summary.count }} lượt nhận xét
+                {% else %}
+                  Điểm đánh giá hồ sơ hiện tại
+                {% endif %}
+              </div>
+            </div>
+
+            <div class="sm:col-span-8 space-y-1.5">
+              {% for row in review_summary.star_breakdown %}
+                <div class="flex items-center gap-2.5 text-xs">
+                  <span class="w-10 font-semibold text-slate-700 shrink-0">{{ row.star }} ★</span>
+                  <div class="flex-1 h-2 rounded-full bg-slate-200 overflow-hidden">
+                    <div class="h-full rounded-full bg-amber-400" style="width: {{ row.percent }}%;"></div>
+                  </div>
+                  <span class="w-8 text-right text-slate-500 shrink-0">{{ row.count }}</span>
+                </div>
+              {% endfor %}
+            </div>
+          </div>
+
+          <!-- Danh sách chi tiết nhận xét -->
+          {% if reviews %}
+            <div class="space-y-3" aria-label="Danh sách nhận xét của phụ huynh">
+              {% for rev in reviews %}
+                <article class="rounded-xl border border-slate-200 bg-white p-4 space-y-2">
+                  <div class="flex flex-wrap items-start justify-between gap-2">
+                    <div class="flex items-center gap-2.5">
+                      <div class="w-9 h-9 rounded-full bg-blue-100 text-blue-700 font-bold text-xs flex items-center justify-center shrink-0">
+                        {{ (rev.parent_name or 'PH')[:1] | upper }}
+                      </div>
+                      <div>
+                        <div class="text-sm font-bold text-slate-900">{{ rev.parent_name }}</div>
+                        <div class="text-xs text-slate-500">
+                          {% if rev.created_at %}
+                            {{ rev.created_at.strftime('%d/%m/%Y') }}
+                          {% elif rev.lesson_date %}
+                            {{ rev.lesson_date.strftime('%d/%m/%Y') }}
+                          {% else %}
+                            Phụ huynh HueUni
+                          {% endif %}
+                        </div>
+                      </div>
+                    </div>
+
+                    <div class="flex items-center gap-1.5">
+                      <span class="text-amber-500 text-sm" aria-hidden="true">
+                        {% for i in range(1, 6) %}{% if i <= (rev.rating | int) %}★{% else %}☆{% endif %}{% endfor %}
+                      </span>
+                      <span class="badge badge-warning text-xs">{{ rev.rating }}/5</span>
+                    </div>
+                  </div>
+
+                  {% if rev.subject_name or rev.class_grade or rev.lesson_topic %}
+                    <div class="flex flex-wrap gap-1.5 pt-0.5">
+                      {% if rev.subject_name %}
+                        <span class="badge badge-primary text-[11px]">📘 {{ rev.subject_name }}</span>
+                      {% endif %}
+                      {% if rev.class_grade %}
+                        <span class="badge badge-secondary text-[11px]">🎓 {{ rev.class_grade }}</span>
+                      {% endif %}
+                      {% if rev.lesson_topic %}
+                        <span class="badge badge-secondary text-[11px]">📝 {{ rev.lesson_topic }}</span>
+                      {% endif %}
+                    </div>
+                  {% endif %}
+
+                  <p class="text-sm text-slate-700 leading-relaxed whitespace-pre-line">
+                    {{ rev.comment if rev.comment else 'Phụ huynh hài lòng với buổi dạy của gia sư.' }}
+                  </p>
+                </article>
+              {% endfor %}
+            </div>
+          {% else %}
+            <div class="rounded-xl border border-dashed border-slate-200 bg-slate-50 p-6 text-center">
+              <div class="text-2xl mb-1.5" aria-hidden="true">💬</div>
+              <p class="text-sm font-semibold text-slate-700">Chưa có nhận xét nào cho gia sư này</p>
+              <p class="text-xs text-slate-500 mt-1">
+                Nhận xét và điểm đánh giá từ phụ huynh sẽ hiển thị tại đây sau khi hoàn thành buổi học.
+              </p>
+            </div>
+          {% endif %}
+        </section>
+      </div>
+
+      <!-- CỘT PHẢI: KHOẢNG CÁCH HAVERSINE, ĐỘ TIN CẬY & GỢI Ý -->
+      <aside class="lg:col-span-4 space-y-6">
+        <!-- Thẻ khoảng cách địa lý Haversine -->
+        <section class="card space-y-4">
+          <div class="flex items-center justify-between gap-2">
+            <h2 class="text-base font-bold text-slate-900">📏 Khoảng cách tại Huế</h2>
+            {% if distance.km is not none %}
+              <span class="badge {{ distance.proximity_badge }}">{{ distance.proximity_label }}</span>
+            {% endif %}
+          </div>
+
+          {% if distance.km is not none %}
+            <div class="rounded-xl bg-blue-50 border border-blue-100 p-4">
+              <div class="text-3xl font-extrabold text-blue-800">
+                {{ "%.2f"|format(distance.km) if distance.km < 10 else "%.1f"|format(distance.km) }} km
+              </div>
+              <p class="text-xs text-slate-700 mt-1.5 leading-relaxed">
+                Khoảng cách Haversine từ <strong>{{ distance.origin_label }}</strong> đến khu vực gia sư (<strong>{{ tutor.area_name or 'TP. Huế' }}</strong>).
+              </p>
+              {% if distance.estimated %}
+                <p class="text-[11px] text-slate-500 mt-1">
+                  * Ước tính theo tọa độ trung tâm khu vực {{ tutor.area_name }}.
+                </p>
+              {% endif %}
+            </div>
+          {% else %}
+            <div class="rounded-xl bg-slate-50 border border-slate-200 p-4 text-xs text-slate-600">
+              Gia sư chưa cập nhật tọa độ GPS cụ thể. Khu vực hoạt động chính: <strong>{{ tutor.area_name or 'TP. Huế' }}</strong>.
+            </div>
+          {% endif %}
+
+          <!-- Chọn khu vực hoặc GPS để tính lại khoảng cách -->
+          <form id="detail-distance-form" action="/tutors/{{ tutor.tutor_id }}" method="GET" class="space-y-2.5 pt-1 border-t border-slate-100">
+            <label for="detail-area" class="block text-xs font-semibold text-slate-600">
+              Kiểm tra khoảng cách từ khu vực của bạn:
+            </label>
+            <div class="flex gap-2">
+              <select id="detail-area" name="area" class="hue-search-select text-xs py-2">
+                <option value="">Trung tâm TP. Huế</option>
+                {% for a in areas %}
+                  <option value="{{ a.area_id }}" {% if distance.selected_area == (a.area_id | string) or distance.selected_area | lower == a.area_name | lower %}selected{% endif %}>
+                    {{ a.area_name }}
+                  </option>
+                {% endfor %}
+              </select>
+              <button type="submit" class="btn btn-primary px-3 py-2 text-xs shrink-0">Tính</button>
+            </div>
+            <input type="hidden" id="detail-lat" name="lat" value="{{ distance.lat }}" />
+            <input type="hidden" id="detail-lon" name="lon" value="{{ distance.lon }}" />
+
+            <button
+              type="button"
+              id="btn-detail-gps"
+              class="w-full inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-lg border border-blue-200 bg-blue-50 hover:bg-blue-100 text-blue-700 text-xs font-semibold transition"
+            >
+              📍 Tính khoảng cách từ GPS của tôi
+            </button>
+            <p id="detail-gps-status" class="text-xs text-slate-500"></p>
+          </form>
+        </section>
+
+        <!-- Thống kê độ tin cậy -->
+        <section class="card space-y-3">
+          <h2 class="text-base font-bold text-slate-900">Độ tin cậy &amp; Hoạt động</h2>
+          <ul class="space-y-2.5 text-xs text-slate-600">
+            <li class="flex items-center justify-between gap-2 pb-2 border-b border-slate-100">
+              <span>Trạng thái xác thực SV</span>
+              {% if tutor.is_verified %}
+                <span class="font-bold text-emerald-700">✓ Đã xác thực</span>
+              {% elif tutor.verify_status == 'PENDING' %}
+                <span class="font-semibold text-amber-700">Đang chờ duyệt</span>
+              {% else %}
+                <span class="font-semibold text-rose-700">Chưa xác thực</span>
+              {% endif %}
+            </li>
+            <li class="flex items-center justify-between gap-2 pb-2 border-b border-slate-100">
+              <span>Số lớp đã nhận dạy</span>
+              <strong class="text-slate-900">{{ review_summary.matched_classes }} lớp</strong>
+            </li>
+            <li class="flex items-center justify-between gap-2 pb-2 border-b border-slate-100">
+              <span>Buổi học đã hoàn thành</span>
+              <strong class="text-slate-900">{{ review_summary.completed_lessons }} buổi</strong>
+            </li>
+            <li class="flex items-center justify-between gap-2">
+              <span>Lượt đánh giá phụ huynh</span>
+              <strong class="text-slate-900">{{ review_summary.count }} nhận xét</strong>
+            </li>
+          </ul>
+        </section>
+
+        <!-- Gia sư xác thực gợi ý khác -->
+        {% if related_tutors %}
+          <section class="card space-y-3">
+            <div class="flex items-center justify-between">
+              <h2 class="text-base font-bold text-slate-900">Gia sư tiêu biểu khác</h2>
+              <a href="/tutors" class="text-xs font-semibold text-blue-700 hover:underline">Xem tất cả</a>
+            </div>
+            <div class="space-y-2.5">
+              {% for rt in related_tutors %}
+                <a
+                  href="/tutors/{{ rt.tutor_id }}"
+                  class="block rounded-xl border border-slate-200 hover:border-blue-300 hover:bg-blue-50/40 p-3 transition"
+                >
+                  <div class="flex items-center justify-between gap-2">
+                    <div class="font-bold text-sm text-slate-900">{{ rt.full_name }}</div>
+                    <span class="badge badge-warning text-[11px]">★ {{ "%.1f"|format(rt.rating | float) }}</span>
+                  </div>
+                  <div class="text-xs text-slate-500 mt-0.5">{{ rt.university_name or 'Đại học Huế' }}</div>
+                  <div class="flex items-center justify-between text-xs mt-2">
+                    <span class="text-slate-600">📘 {{ rt.subject_name }} • 📍 {{ rt.area_name }}</span>
+                    <strong class="text-blue-700">{{ "{:,.0f}".format(rt.hourly_rate | float) }} ₫</strong>
+                  </div>
+                </a>
+              {% endfor %}
+            </div>
+          </section>
+        {% endif %}
+      </aside>
+    </div>
+  </div>
+{% endblock %}
+
+{% block extra_js %}
+  <script src="{{ url_for('static', filename='js/tutor-detail.js') }}"></script>
+{% endblock %}

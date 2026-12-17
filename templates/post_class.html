@@ -1,0 +1,58 @@
+{% extends "layout.html" %}
+
+{% block title %}Đăng tin tìm gia sư — HueUni{% endblock %}
+
+{% block content %}
+<section class="card" style="max-width: 760px; margin: 0 auto; padding: 1.5rem;">
+  <h1 style="margin-bottom: 1rem;">Đăng tin tìm gia sư</h1>
+
+  <form method="POST" action="/parent/post-class">
+    <div style="margin-bottom: 1rem;">
+      <label for="subject_id">Môn học</label>
+      <select id="subject_id" name="subject_id" required style="width: 100%; padding: 0.5rem;">
+        <option value="">-- Chọn môn học --</option>
+        {% for s in subjects %}
+          <option value="{{ s.id }}">{{ s.name }} ({{ s.education_level }})</option>
+        {% endfor %}
+      </select>
+    </div>
+
+    <div style="margin-bottom: 1rem;">
+      <label for="grade">Khối lớp</label>
+      <input id="grade" name="grade" type="text" required placeholder="Ví dụ: Lớp 9, Lớp 12" style="width: 100%; padding: 0.5rem;" />
+    </div>
+
+    <div style="margin-bottom: 1rem;">
+      <label for="area_id">Khu vực</label>
+      <select id="area_id" name="area_id" required style="width: 100%; padding: 0.5rem;">
+        <option value="">-- Chọn khu vực tại Huế --</option>
+        {% for a in areas %}
+          <option value="{{ a.id }}">{{ a.name }}</option>
+        {% endfor %}
+      </select>
+    </div>
+
+    <div style="margin-bottom: 1rem;">
+      <label for="address">Địa chỉ cụ thể</label>
+      <input id="address" name="address" type="text" required placeholder="Số nhà, đường..." style="width: 100%; padding: 0.5rem;" />
+    </div>
+
+    <div style="margin-bottom: 1rem;">
+      <label for="schedule_text">Lịch học</label>
+      <input id="schedule_text" name="schedule_text" type="text" required placeholder="Ví dụ: Thứ 2, 4, 6 (18h30 - 20h00)" style="width: 100%; padding: 0.5rem;" />
+    </div>
+
+    <div style="margin-bottom: 1rem;">
+      <label for="monthly_fee">Học phí/tháng (VNĐ)</label>
+      <input id="monthly_fee" name="monthly_fee" type="number" min="1" step="1000" required style="width: 100%; padding: 0.5rem;" />
+    </div>
+
+    <div style="margin-bottom: 1.25rem;">
+      <label for="total_sessions">Số buổi/tháng</label>
+      <input id="total_sessions" name="total_sessions" type="number" min="1" required style="width: 100%; padding: 0.5rem;" />
+    </div>
+
+    <button type="submit" class="btn btn-primary">Đăng tin</button>
+  </form>
+</section>
+{% endblock %}

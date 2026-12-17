@@ -11,6 +11,10 @@ import click
 from flask import Flask, abort, flash, jsonify, redirect, render_template, request, session, url_for
 from mysql.connector import Error as MySQLError
 
+from flask import flash, redirect, render_template, request, session, url_for
+from services.auth_service import role_required
+from services.class_service import create_class_post, get_class_form_options
+
 # Import database.db truoc de nap .env / database/project.env qua database.config
 from database.db import init_db
 from services.api_access import is_api_request, role_required
@@ -321,6 +325,21 @@ def admin_dashboard():
     flash("Chào mừng đến Trang Quản trị HueUni.", "info")
     return render_template("index.html", **page_data())
 
+@app.route("/parent/post-class", methods=["GET", "POST"])
+@role_required("PARENT")
+def post_class():
+    if request.method == "POST":
+        parent_id = session.get("user_id")
+        ok, msg = create_class_post(parent_id, request.form)
+        if ok:
+            flash(msg, "success")
+            return redirect(url_for("classes_list"))
+        flash(msg, "danger")
+
+    subjects, areas = get_class_form_options()
+    return render_template("post_class.html", subjects=subjects, areas=areas)
+
 
 if __name__ == "__main__":
     app.run(port=5000)
+    app.run(debug=True)

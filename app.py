@@ -1,4 +1,5 @@
 # HUEUNI - Flask / MySQL
+from werkzeug.utils import secure_filename
 from collections import defaultdict
 import hmac
 import os
@@ -24,8 +25,8 @@ from services.api_access import is_api_request, role_required
 from services.auth_service import AuthService
 from services.catalog import page_data
 from services.matching_service import build_tutors_page_data
+from database.db import db_cursor
 from services.contact_api import contact_bp
-
 app = Flask(__name__)
 
 _secret_key = os.environ.get("FLASK_SECRET_KEY")
@@ -330,7 +331,6 @@ def parent_pages():
     return render_template("index.html", **page_data())
 
 
-@app.route("/tutor/profile")
 @app.route("/tutor/applications")
 @role_required("TUTOR")
 def tutor_pages():
@@ -338,6 +338,206 @@ def tutor_pages():
     return render_template("index.html", **page_data())
 
 
+
+@app.route("/tutor/profile", methods=["GET", "POST"])
+@role_required("TUTOR")
+def tutor_profile():
+    user_id = session.get("user_id")
+
+    if request.method == "POST":
+        action = request.form.get("action", "update_profile")
+
+        try:
+            if action == "upload_card":
+                image = request.files.get("student_card_image")
+
+                if not image or not image.filename:
+                    raise ValueError("Vui lòng chọn ảnh thẻ sinh viên.")
+
+                filename = secure_filename(image.filename)
+                extension = filename.rsplit(".", 1)[-1].lower() if "." in filename else ""
+
+                allowed_extensions = {"jpg", "jpeg", "png", "webp"}
+
+                if extension not in allowed_extensions:
+                    raise ValueError("Chỉ chấp nhận ảnh JPG, JPEG, PNG hoặc WEBP.")
+
+                image_data = image.stream.read(2 * 1024 * 1024 + 1)
+
+                if not image_data:
+                    raise ValueError("File ảnh không hợp lệ.")
+
+                if len(image_data) > 2 * 1024 * 1024:
+                    raise ValueError("Dung lượng ảnh tối đa là 2 MB.")
+
+                stored_filename = f"card_{user_id}_{secrets.token_hex(8)}.{extension}"
+                upload_path = os.path.join(
+                    app.root_path, "static", "uploads", stored_filename
+                )
+
+                with open(upload_path, "wb") as uploaded_file:
+                    uploaded_file.write(image_data)
+
+                image_path = f"uploads/{stored_filename}"
+
+                with db_cursor(write=True) as cur:
+                    cur.execute(
+                        """
+                        UPDATE tutor_profiles
+                        SET student_card_image = %s,
+                            verify_status = 'PENDING'
+                        WHERE user_id = %s
+                        """,
+                        (image_path, user_id),
+                    )
+
+                    if cur.rowcount == 0:
+                        cur.execute(
+                            "SELECT id FROM tutor_profiles WHERE user_id = %s",
+                            (user_id,),
+                        )
+                        if not cur.fetchone():
+                            raise ValueError("Không tìm thấy hồ sơ gia sư.")
+
+                flash("Tải ảnh thẻ thành công. Hồ sơ đang chờ xác thực.", "success")
+
+            elif action == "update_profile":
+                university_id = request.form.get("university_id") or None
+                area_id = request.form.get("area_id") or None
+                subject_id = request.form.get("subject_id") or None
+
+                university_id = int(university_id) if university_id else None
+                area_id = int(area_id) if area_id else None
+                subject_id = int(subject_id) if subject_id else None
+
+                student_card_id = request.form.get("student_card_id", "").strip()
+                latitude_text = request.form.get("latitude", "").strip()
+                longitude_text = request.form.get("longitude", "").strip()
+                hourly_rate = float(request.form.get("hourly_rate", "0"))
+                availability_status = request.form.get("availability_status", "")
+                bio = request.form.get("bio", "").strip()
+
+                if not student_card_id or len(student_card_id) > 50:
+                    raise ValueError("Mã sinh viên không được để trống và tối đa 50 ký tự.")
+
+                if not 50000 <= hourly_rate <= 5000000:
+                    raise ValueError("Học phí phải từ 50.000 đến 5.000.000 đồng.")
+
+                if availability_status not in ("AVAILABLE", "TEACHING", "PAUSED"):
+                    raise ValueError("Trạng thái nhận lớp không hợp lệ.")
+
+                if bool(latitude_text) != bool(longitude_text):
+                    raise ValueError("Bạn cần nhập cả vĩ độ và kinh độ.")
+
+                latitude = float(latitude_text) if latitude_text else None
+                longitude = float(longitude_text) if longitude_text else None
+
+                if latitude is not None:
+                    if not -90 <= latitude <= 90:
+                        raise ValueError("Vĩ độ phải nằm trong khoảng -90 đến 90.")
+
+                    if not -180 <= longitude <= 180:
+                        raise ValueError("Kinh độ phải nằm trong khoảng -180 đến 180.")
+
+                with db_cursor(write=True) as cur:
+                    cur.execute(
+                        """
+                        SELECT id
+                        FROM tutor_profiles
+                        WHERE student_card_id = %s AND user_id <> %s
+                        LIMIT 1
+                        """,
+                        (student_card_id, user_id),
+                    )
+
+                    if cur.fetchone():
+                        raise ValueError("Mã sinh viên này đã được sử dụng.")
+
+                    cur.execute(
+                        """
+                        UPDATE tutor_profiles
+                        SET university_id = %s,
+                            area_id = %s,
+                            subject_id = %s,
+                            student_card_id = %s,
+                            latitude = %s,
+                            longitude = %s,
+                            hourly_rate = %s,
+                            availability_status = %s,
+                            bio = %s
+                        WHERE user_id = %s
+                        """,
+                        (
+                            university_id,
+                            area_id,
+                            subject_id,
+                            student_card_id,
+                            latitude,
+                            longitude,
+                            hourly_rate,
+                            availability_status,
+                            bio,
+                            user_id,
+                        ),
+                    )
+
+                    if cur.rowcount == 0:
+                        cur.execute(
+                            "SELECT id FROM tutor_profiles WHERE user_id = %s",
+                            (user_id,),
+                        )
+                        if not cur.fetchone():
+                            raise ValueError("Không tìm thấy hồ sơ gia sư.")
+
+                flash("Cập nhật hồ sơ gia sư thành công!", "success")
+
+            else:
+                raise ValueError("Thao tác không hợp lệ.")
+
+            return redirect(url_for("tutor_profile"))
+
+        except ValueError as e:
+            flash(str(e), "danger")
+
+    with db_cursor() as cur:
+        cur.execute(
+            """
+            SELECT tp.*,
+                   u.full_name, u.username, u.email, u.phone,
+                   un.name AS university_name
+            FROM tutor_profiles tp
+            JOIN users u ON tp.user_id = u.id
+            LEFT JOIN universities un ON tp.university_id = un.id
+            WHERE tp.user_id = %s
+            LIMIT 1
+            """,
+            (user_id,),
+        )
+        profile = cur.fetchone()
+
+        cur.execute("SELECT id, name FROM universities ORDER BY name")
+        universities_list = cur.fetchall()
+
+        cur.execute("SELECT id, name FROM subjects ORDER BY name")
+        subjects_list = cur.fetchall()
+
+        cur.execute("SELECT id, name FROM areas ORDER BY name")
+        areas_list = cur.fetchall()
+
+    if not profile:
+        abort(404)
+
+    options = {
+        "universities": universities_list,
+        "subjects": subjects_list,
+        "areas": areas_list,
+    }
+
+    return render_template(
+        "tutor_profile.html",
+        profile=profile,
+        options=options,
+    )
 @app.route("/admin")
 @role_required("ADMIN")
 def admin_dashboard():
@@ -361,4 +561,3 @@ def post_class():
 
 if __name__ == "__main__":
     app.run(port=5000)
-    app.run(debug=True)

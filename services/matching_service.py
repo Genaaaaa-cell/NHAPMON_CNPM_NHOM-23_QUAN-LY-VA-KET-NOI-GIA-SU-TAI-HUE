@@ -1,13 +1,73 @@
 """
-MatchingService - Thuật toán Tìm kiếm & Ghép đôi Gia sư theo Bán kính (SCRUM-3)
+MatchingService - Thuật toán Tìm kiếm & Ghép đôi Gia sư theo Bán kính (SCRUM-69)
 Dự án HueUni: Kết nối MySQL qua database/db.py (đồng bộ database/schema.sql)
 """
 
 import math
-from typing import Dict, List, Optional
+from typing import Dict, List, Mapping, Optional, Tuple
 
 from database.db import db_cursor
 from services.catalog import escape_like
+
+# Tọa độ tham chiếu trung tâm TP. Huế và 8 khu vực trong seed_data.sql
+HUE_CENTER_COORDS: Tuple[float, float] = (16.4637, 107.5909)
+HUE_AREA_COORDS: Dict[str, Tuple[float, float]] = {
+    "Vỹ Dạ": (16.4637, 107.5909),
+    "An Cựu": (16.4500, 107.6000),
+    "Phú Nhuận": (16.4600, 107.6050),
+    "Xuân Phú": (16.4700, 107.6100),
+    "Thuận Hòa": (16.4750, 107.5800),
+    "Vĩnh Ninh": (16.4550, 107.5850),
+    "Hương Thủy": (16.4300, 107.6500),
+    "Hương Trà": (16.4200, 107.6800),
+}
+_AREA_COORDS_LOWER = {k.lower(): (k, v) for k, v in HUE_AREA_COORDS.items()}
+
+
+def _parse_finite_float(raw: object) -> Optional[float]:
+    if raw is None:
+        return None
+    text = str(raw).strip()
+    if not text:
+        return None
+    try:
+        value = float(text)
+    except ValueError:
+        return None
+    return value if math.isfinite(value) else None
+
+
+def resolve_area_coords(
+    area_value: Optional[str],
+    areas: List[Dict],
+) -> Tuple[Optional[str], Optional[Tuple[float, float]]]:
+    """Ánh xạ area_id hoặc tên khu vực sang tọa độ GPS tham chiếu tại Huế."""
+    if not area_value:
+        return None, None
+    clean = str(area_value).strip()
+    if not clean:
+        return None, None
+
+    matched_name = None
+    if clean.isascii() and clean.isdecimal():
+        target_id = int(clean)
+        for item in areas:
+            if int(item.get("area_id", -1)) == target_id:
+                matched_name = item.get("area_name")
+                break
+    else:
+        for item in areas:
+            if str(item.get("area_name", "")).strip().lower() == clean.lower():
+                matched_name = item.get("area_name")
+                break
+        if matched_name is None:
+            matched_name = clean
+
+    if matched_name:
+        hit = _AREA_COORDS_LOWER.get(matched_name.strip().lower())
+        if hit:
+            return hit[0], hit[1]
+    return matched_name, None
 
 
 class MatchingService:
@@ -32,10 +92,12 @@ class MatchingService:
         district: Optional[str] = None,
         student_lat: Optional[float] = None,
         student_lon: Optional[float] = None,
-        max_radius_km: float = 5.0,
+        max_radius_km: Optional[float] = 5.0,
         verified_only: bool = True,
+        q: Optional[str] = None,
+        max_rate: Optional[float] = None,
     ) -> List[Dict]:
-        """Tìm kiếm và lọc gia sư từ MySQL theo môn học, khu vực tại Huế và bán kính GPS."""
+        """Tìm kiếm và lọc gia sư từ MySQL theo từ khóa, môn, khu vực, học phí và bán kính GPS."""
         sql = """
             SELECT
                 tp.id AS tutor_id,
@@ -60,10 +122,22 @@ class MatchingService:
               AND u.role = 'TUTOR'
               AND tp.availability_status != 'PAUSED'
         """
-        params = []
+        params: list = []
 
         if verified_only:
             sql += " AND tp.verify_status = 'VERIFIED'"
+
+        if q:
+            q_clean = str(q).strip()
+            if q_clean:
+                like_val = f"%{escape_like(q_clean)}%"
+                sql += (
+                    " AND (u.full_name LIKE %s ESCAPE '!'"
+                    " OR uni.name LIKE %s ESCAPE '!'"
+                    " OR s.name LIKE %s ESCAPE '!'"
+                    " OR tp.bio LIKE %s ESCAPE '!')"
+                )
+                params.extend([like_val] * 4)
 
         if subject:
             subject_clean = str(subject).strip()
@@ -83,11 +157,17 @@ class MatchingService:
                 sql += " AND a.name LIKE %s ESCAPE '!'"
                 params.append(f"%{escape_like(area_clean)}%")
 
+        if max_rate is not None:
+            rate_val = _parse_finite_float(max_rate)
+            if rate_val is not None and rate_val >= 0:
+                sql += " AND tp.hourly_rate <= %s"
+                params.append(rate_val)
+
         with db_cursor() as cur:
             cur.execute(sql + " ORDER BY tp.rating DESC, tp.id ASC", tuple(params))
             rows = cur.fetchall()
 
-        results = []
+        results: List[Dict] = []
         use_gps = student_lat is not None and student_lon is not None
         for row in rows:
             distance_km = None
@@ -100,7 +180,7 @@ class MatchingService:
                     float(row["latitude"]),
                     float(row["longitude"]),
                 )
-                if distance_km > max_radius_km:
+                if max_radius_km is not None and distance_km > max_radius_km:
                     continue
 
             item = dict(row)
@@ -111,8 +191,102 @@ class MatchingService:
             results.append(item)
 
         if use_gps:
-            results.sort(key=lambda x: (x["distance_km"], -x["rating"]))
+            results.sort(key=lambda x: (x["distance_km"], -x["rating"], x["tutor_id"]))
         else:
-            results.sort(key=lambda x: -x["rating"])
+            results.sort(key=lambda x: (-x["rating"], x["tutor_id"]))
 
         return results
+
+
+def build_tutors_page_data(args: Mapping[str, str]) -> Dict:
+    """Chuẩn bị dữ liệu cho trang tìm kiếm gia sư nâng cao (/tutors)."""
+    with db_cursor() as cur:
+        cur.execute("SELECT id AS subject_id, name AS subject_name FROM subjects ORDER BY id")
+        subjects = cur.fetchall()
+        cur.execute("SELECT id AS area_id, name AS area_name FROM areas ORDER BY id")
+        areas = cur.fetchall()
+
+    q = (args.get("q") or "").strip()
+    subject = (args.get("subject") or "").strip()
+    area = (args.get("area") or "").strip()
+    max_rate_raw = (args.get("max_rate") or "").strip()
+    radius_raw = (args.get("radius") or "").strip()
+    lat_raw = (args.get("lat") or "").strip()
+    lon_raw = (args.get("lon") or "").strip()
+
+    filter_error = None
+    max_rate = _parse_finite_float(max_rate_raw)
+    if max_rate_raw and (max_rate is None or max_rate < 0):
+        max_rate = None
+        filter_error = "Mức học phí tối đa không hợp lệ; hệ thống tạm bỏ qua bộ lọc này."
+
+    radius_km = _parse_finite_float(radius_raw)
+    if radius_raw and (radius_km is None or radius_km <= 0):
+        radius_km = None
+        filter_error = "Bán kính tìm kiếm không hợp lệ; vui lòng chọn 3 km hoặc 5 km."
+
+    parsed_lat = _parse_finite_float(lat_raw)
+    parsed_lon = _parse_finite_float(lon_raw)
+    has_custom_gps = (
+        parsed_lat is not None
+        and parsed_lon is not None
+        and -90.0 <= parsed_lat <= 90.0
+        and -180.0 <= parsed_lon <= 180.0
+    )
+
+    student_lat: Optional[float] = None
+    student_lon: Optional[float] = None
+    district_filter: Optional[str] = area or None
+    origin_label = ""
+
+    if radius_km is not None:
+        if has_custom_gps:
+            student_lat, student_lon = parsed_lat, parsed_lon
+            origin_label = f"vị trí GPS ({parsed_lat:.4f}, {parsed_lon:.4f})"
+        elif area:
+            area_name, coords = resolve_area_coords(area, areas)
+            if coords is not None:
+                student_lat, student_lon = coords
+                origin_label = f"khu vực {area_name}"
+                # Lấy tọa độ phường làm tâm Haversine để bao gồm cả gia sư ở phường lân cận trong bán kính
+                district_filter = None
+            else:
+                filter_error = "Chưa có tọa độ cho khu vực này; đã lọc theo tên khu vực."
+                radius_km = None
+        else:
+            student_lat, student_lon = HUE_CENTER_COORDS
+            origin_label = "trung tâm TP. Huế"
+            district_filter = None
+    elif has_custom_gps:
+        student_lat, student_lon = parsed_lat, parsed_lon
+        origin_label = f"vị trí GPS ({parsed_lat:.4f}, {parsed_lon:.4f})"
+
+    tutors = MatchingService().search_tutors(
+        subject=subject or None,
+        district=district_filter,
+        student_lat=student_lat,
+        student_lon=student_lon,
+        max_radius_km=radius_km,
+        verified_only=True,
+        q=q or None,
+        max_rate=max_rate,
+    )
+
+    return {
+        "subjects": subjects,
+        "areas": areas,
+        "tutors": tutors,
+        "origin_label": origin_label,
+        "has_radius": radius_km is not None and student_lat is not None,
+        "active_radius": radius_km,
+        "filter_error": filter_error,
+        "filters": {
+            "q": q,
+            "subject": subject,
+            "area": area,
+            "max_rate": max_rate_raw,
+            "radius": radius_raw,
+            "lat": lat_raw if has_custom_gps else "",
+            "lon": lon_raw if has_custom_gps else "",
+        },
+    }

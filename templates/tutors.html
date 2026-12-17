@@ -1,0 +1,272 @@
+{% extends "layout.html" %}
+
+{% block title %}HueUni — Tìm kiếm Gia sư nâng cao tại Huế{% endblock %}
+
+{% block extra_css %}
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/index.css') }}" />
+{% endblock %}
+
+{% block content %}
+  <div class="space-y-6">
+    <!-- HEADER & BỘ LỌC TÌM KIẾM NÂNG CAO -->
+    <section class="hue-hero">
+      <div class="hue-hero-glow w-64 h-64 bg-sky-400 -top-16 -left-12"></div>
+      <div class="hue-hero-glow w-64 h-64 bg-indigo-400 -bottom-20 -right-12"></div>
+
+      <div class="relative z-10">
+        <span class="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-white/15 border border-white/20 text-xs font-semibold text-sky-100 mb-2">
+          📍 Tìm kiếm nâng cao & Ghép đôi theo khoảng cách Haversine
+        </span>
+        <h1 class="text-2xl sm:text-3xl font-extrabold tracking-tight">
+          Tìm Gia sư Sinh viên Huế đã xác thực
+        </h1>
+        <p class="mt-1.5 text-sm text-blue-100 max-w-2xl">
+          Lọc theo từ khóa, môn học, khu vực tại Huế, mức học phí tối đa và bán kính 3 km hoặc 5 km từ vị trí của phụ huynh.
+        </p>
+
+        <form id="tutor-filter-form" action="/tutors" method="GET" class="hue-search-bar mt-5 space-y-3">
+          <div class="grid grid-cols-1 md:grid-cols-12 gap-2.5">
+            <div class="md:col-span-4">
+              <label for="filter-q" class="block text-xs font-semibold text-slate-600 mb-1">Từ khóa</label>
+              <input
+                type="text"
+                id="filter-q"
+                name="q"
+                value="{{ filters.q }}"
+                placeholder="Tên gia sư, trường ĐH, môn học..."
+                class="hue-search-input"
+              />
+            </div>
+
+            <div class="md:col-span-4">
+              <label for="filter-subject" class="block text-xs font-semibold text-slate-600 mb-1">Môn học</label>
+              <select id="filter-subject" name="subject" class="hue-search-select">
+                <option value="">Tất cả môn học</option>
+                {% for subj in subjects %}
+                  <option value="{{ subj.subject_id }}" {% if filters.subject == (subj.subject_id | string) or filters.subject | lower == subj.subject_name | lower %}selected{% endif %}>
+                    {{ subj.subject_name }}
+                  </option>
+                {% endfor %}
+              </select>
+            </div>
+
+            <div class="md:col-span-4">
+              <label for="filter-area" class="block text-xs font-semibold text-slate-600 mb-1">Khu vực tại Huế (tâm lọc)</label>
+              <select id="filter-area" name="area" class="hue-search-select">
+                <option value="">Trung tâm TP. Huế</option>
+                {% for area in areas %}
+                  <option value="{{ area.area_id }}" {% if filters.area == (area.area_id | string) or filters.area | lower == area.area_name | lower %}selected{% endif %}>
+                    {{ area.area_name }}
+                  </option>
+                {% endfor %}
+              </select>
+            </div>
+          </div>
+
+          <div class="grid grid-cols-1 md:grid-cols-12 gap-2.5 items-end">
+            <div class="md:col-span-3">
+              <label for="filter-max-rate" class="block text-xs font-semibold text-slate-600 mb-1">Học phí tối đa (₫/buổi)</label>
+              <input
+                type="number"
+                id="filter-max-rate"
+                name="max_rate"
+                min="0"
+                step="10000"
+                value="{{ filters.max_rate }}"
+                placeholder="VD: 140000"
+                class="hue-search-input"
+              />
+            </div>
+
+            <div class="md:col-span-3">
+              <label for="filter-radius" class="block text-xs font-semibold text-slate-600 mb-1">Bán kính tìm kiếm</label>
+              <select id="filter-radius" name="radius" class="hue-search-select">
+                <option value="" {% if not filters.radius %}selected{% endif %}>Không giới hạn</option>
+                <option value="3" {% if filters.radius in ['3', '3.0'] %}selected{% endif %}>Trong bán kính 3 km</option>
+                <option value="5" {% if filters.radius in ['5', '5.0'] %}selected{% endif %}>Trong bán kính 5 km</option>
+              </select>
+            </div>
+
+            <div class="md:col-span-2">
+              <label for="filter-lat" class="block text-xs font-semibold text-slate-600 mb-1">Vĩ độ (tùy chọn)</label>
+              <input
+                type="number"
+                id="filter-lat"
+                name="lat"
+                step="0.0001"
+                value="{{ filters.lat }}"
+                placeholder="16.4637"
+                class="hue-search-input"
+              />
+            </div>
+
+            <div class="md:col-span-2">
+              <label for="filter-lon" class="block text-xs font-semibold text-slate-600 mb-1">Kinh độ (tùy chọn)</label>
+              <input
+                type="number"
+                id="filter-lon"
+                name="lon"
+                step="0.0001"
+                value="{{ filters.lon }}"
+                placeholder="107.5909"
+                class="hue-search-input"
+              />
+            </div>
+
+            <div class="md:col-span-2">
+              <button type="submit" class="w-full py-2.5 px-4 rounded-xl bg-blue-700 hover:bg-blue-800 text-white text-sm font-semibold transition shadow-sm">
+                🔍 Lọc gia sư
+              </button>
+            </div>
+          </div>
+
+          <div class="flex flex-wrap items-center justify-between gap-2 pt-1">
+            <div class="flex flex-wrap items-center gap-2">
+              <button
+                type="button"
+                id="btn-use-gps"
+                class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-blue-200 bg-blue-50 hover:bg-blue-100 text-blue-700 text-xs font-semibold transition"
+              >
+                📍 Dùng vị trí GPS của tôi
+              </button>
+              <span id="gps-status" class="text-xs text-slate-500"></span>
+            </div>
+            <a href="/tutors" class="text-xs font-semibold text-slate-600 hover:text-blue-700">
+              ↺ Đặt lại bộ lọc
+            </a>
+          </div>
+        </form>
+      </div>
+    </section>
+
+    {% if filter_error %}
+      <div class="alert alert-warning" role="alert">
+        <div class="alert-body">
+          <span>⚡</span>
+          <span>{{ filter_error }}</span>
+        </div>
+      </div>
+    {% endif %}
+
+    <!-- TÓM TẮT KẾT QUẢ -->
+    <section class="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+      <div>
+        <h2 class="text-xl font-bold text-slate-900">
+          Tìm thấy <span class="text-blue-700">{{ tutors | length }}</span> gia sư đã xác thực
+        </h2>
+        <p class="text-sm text-slate-500">
+          {% if has_radius %}
+            Hiển thị gia sư trong bán kính <strong>{{ active_radius | int if active_radius == (active_radius | int) else active_radius }} km</strong> quanh <strong>{{ origin_label }}</strong> — sắp xếp từ gần đến xa.
+          {% elif origin_label %}
+            Tính khoảng cách từ <strong>{{ origin_label }}</strong> — sắp xếp từ gần đến xa.
+          {% else %}
+            Chỉ hiển thị gia sư đã được xác thực thẻ sinh viên (VERIFIED) — sắp xếp theo đánh giá cao nhất.
+          {% endif %}
+        </p>
+      </div>
+    </section>
+
+    <!-- DANH SÁCH GIA SƯ -->
+    {% if tutors %}
+      <section class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4" aria-label="Danh sách gia sư phù hợp">
+        {% for tutor in tutors %}
+          <article class="tutor-card">
+            <div>
+              <div class="flex items-start justify-between gap-3">
+                <div class="flex items-center gap-3">
+                  <div class="w-11 h-11 rounded-xl bg-gradient-to-br from-blue-700 to-teal-600 text-white font-bold flex items-center justify-center shrink-0">
+                    {{ (tutor.full_name or 'GS')[:1] | upper }}
+                  </div>
+                  <div>
+                    <h3 class="font-bold text-slate-900 leading-snug">{{ tutor.full_name }}</h3>
+                    <p class="text-xs text-slate-500">{{ tutor.university or 'Đại học Huế' }}</p>
+                  </div>
+                </div>
+                <span class="badge badge-warning">★ {{ tutor.rating | default('0.0') }}</span>
+              </div>
+
+              <div class="flex flex-wrap gap-1.5 mt-3">
+                {% if tutor.subject %}
+                  <span class="badge badge-primary">📘 {{ tutor.subject }}</span>
+                {% endif %}
+                {% if tutor.district %}
+                  <span class="badge badge-secondary">📍 {{ tutor.district }}</span>
+                {% endif %}
+                {% if tutor.is_verified %}
+                  <span class="badge badge-success">✓ Đã xác thực SV</span>
+                {% endif %}
+                {% if tutor.distance_km is not none %}
+                  <span class="badge badge-primary">📏 {{ "%.1f"|format(tutor.distance_km) }} km</span>
+                {% endif %}
+              </div>
+
+              {% if tutor.bio %}
+                <p class="text-xs text-slate-600 mt-3 leading-relaxed">{{ tutor.bio }}</p>
+              {% endif %}
+            </div>
+
+            <div class="mt-4 pt-3 border-t border-slate-100 flex items-center justify-between">
+              <div class="text-sm font-bold text-blue-700">
+                {{ "{:,.0f}".format(tutor.hourly_rate | float) }} ₫<span class="text-xs font-normal text-slate-500">/buổi</span>
+              </div>
+              <a href="/tutors/{{ tutor.tutor_id }}" class="text-xs font-semibold text-blue-700 hover:underline">
+                Xem hồ sơ →
+              </a>
+            </div>
+          </article>
+        {% endfor %}
+      </section>
+    {% else %}
+      <section class="card text-center py-10">
+        <p class="text-base font-semibold text-slate-700">Không tìm thấy gia sư phù hợp với bộ lọc hiện tại.</p>
+        <p class="text-sm text-slate-500 mt-1">Thử nới bán kính lên 5 km, tăng học phí tối đa hoặc chọn khu vực khác tại Huế.</p>
+        <a href="/tutors" class="btn btn-primary mt-4">Xem tất cả gia sư</a>
+      </section>
+    {% endif %}
+  </div>
+{% endblock %}
+
+{% block extra_js %}
+  <script>
+    (function () {
+      const btnGps = document.getElementById("btn-use-gps");
+      const statusEl = document.getElementById("gps-status");
+      const latEl = document.getElementById("filter-lat");
+      const lonEl = document.getElementById("filter-lon");
+      const areaEl = document.getElementById("filter-area");
+      const radiusEl = document.getElementById("filter-radius");
+      const formEl = document.getElementById("tutor-filter-form");
+
+      if (areaEl && latEl && lonEl) {
+        areaEl.addEventListener("change", function () {
+          latEl.value = "";
+          lonEl.value = "";
+          if (statusEl) statusEl.textContent = "";
+        });
+      }
+
+      if (btnGps) {
+        btnGps.addEventListener("click", function () {
+          if (!navigator.geolocation) {
+            if (statusEl) statusEl.textContent = "Trình duyệt không hỗ trợ GPS.";
+            return;
+          }
+          if (statusEl) statusEl.textContent = "Đang lấy vị trí hiện tại...";
+          navigator.geolocation.getCurrentPosition(
+            function (pos) {
+              latEl.value = pos.coords.latitude.toFixed(5);
+              lonEl.value = pos.coords.longitude.toFixed(5);
+              if (!radiusEl.value) radiusEl.value = "3";
+              if (statusEl) statusEl.textContent = "Đã lấy tọa độ GPS, đang lọc...";
+              formEl.submit();
+            },
+            function () {
+              if (statusEl) statusEl.textContent = "Không lấy được GPS; hãy chọn khu vực Huế để lọc bán kính.";
+            },
+            { enableHighAccuracy: true, timeout: 8000 }
+          );
+        });
+      }
+    })();
+  </script>
+{% endblock %}

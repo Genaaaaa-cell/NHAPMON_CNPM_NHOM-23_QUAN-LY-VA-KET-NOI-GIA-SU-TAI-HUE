@@ -15,6 +15,9 @@ from flask import flash, redirect, render_template, request, session, url_for
 from services.auth_service import role_required
 from services.class_service import create_class_post, get_class_form_options
 
+from services.auth_service import login_required
+from services.password_service import handle_change_password
+
 # Import database.db truoc de nap .env / database/project.env qua database.config
 from database.db import init_db
 from services.api_access import is_api_request, role_required
@@ -281,6 +284,22 @@ def logout():
     session.clear()
     flash("Bạn đã đăng xuất khỏi hệ thống HueUni.", "info")
     return redirect(url_for("home"))
+
+@app.route("/change-password", methods=["GET", "POST"])
+@login_required
+def change_password():
+    if request.method == "POST":
+        user_id = session.get("user_id")
+        ok, msg = handle_change_password(
+            user_id=user_id,
+            old_password=request.form.get("old_password", ""),
+            new_password=request.form.get("new_password", ""),
+            confirm_password=request.form.get("confirm_password", ""),
+        )
+        flash(msg, "success" if ok else "danger")
+        if ok:
+            return redirect(url_for("change_password"))
+    return render_template("change_password.html")
 
 
 @app.route("/tutors")

@@ -180,6 +180,7 @@
     {% endfor %}
   </select>
 </div>
+
           <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <div>
               <label for="subject_id" class="block text-sm font-semibold text-slate-700 mb-1">Môn dạy chính</label>
@@ -237,6 +238,7 @@
     />
   </div>
 </div>
+
           <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <div>
               <label for="hourly_rate" class="block text-sm font-semibold text-slate-700 mb-1">Học phí mong muốn (₫/buổi)</label>
@@ -283,60 +285,7 @@
   </div>
 {% endblock %}
 
+
 {% block extra_js %}
-<script>
-document.addEventListener("DOMContentLoaded", function () {
-    const fileInput = document.getElementById("student_card_image");
-    const previewImg = document.getElementById("card-preview-img");
-    const previewEmpty = document.getElementById("card-preview-empty");
-    const fileMeta = document.getElementById("card-file-meta");
-    const errorBox = document.getElementById("card-upload-error");
-    const uploadForm = document.getElementById("student-card-upload-form");
-
-    if (!fileInput || !previewImg || !uploadForm) return;
-
-    const maxSize = 2 * 1024 * 1024;
-    const allowedTypes = ["image/jpeg", "image/png", "image/webp"];
-
-    fileInput.addEventListener("change", function () {
-        const file = fileInput.files[0];
-
-        errorBox.classList.add("hidden");
-        errorBox.textContent = "";
-        fileMeta.textContent = "";
-
-        if (!file) return;
-
-        if (!allowedTypes.includes(file.type)) {
-            errorBox.textContent = "Chỉ chấp nhận ảnh JPG, PNG hoặc WEBP.";
-            errorBox.classList.remove("hidden");
-            fileInput.value = "";
-            return;
-        }
-
-        if (file.size > maxSize) {
-            errorBox.textContent = "Ảnh không được vượt quá 2MB.";
-            errorBox.classList.remove("hidden");
-            fileInput.value = "";
-            return;
-        }
-
-        const imageUrl = URL.createObjectURL(file);
-        previewImg.src = imageUrl;
-        previewImg.classList.remove("hidden");
-        previewEmpty.classList.add("hidden");
-
-        fileMeta.textContent =
-            file.name + " (" + (file.size / 1024 / 1024).toFixed(2) + " MB)";
-    });
-
-    uploadForm.addEventListener("submit", function (event) {
-        if (!fileInput.files.length) {
-            event.preventDefault();
-            errorBox.textContent = "Vui lòng chọn ảnh thẻ sinh viên trước khi tải lên.";
-            errorBox.classList.remove("hidden");
-        }
-    });
-});
-</script>
+  <script src="{{ url_for('static', filename='js/tutor-profile.js') }}"></script>
 {% endblock %}

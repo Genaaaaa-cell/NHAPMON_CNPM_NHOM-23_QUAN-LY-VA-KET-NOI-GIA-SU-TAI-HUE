@@ -1,0 +1,19 @@
+{% extends "layout.html" %}
+
+{% block title %}404 — Không tìm thấy trang | HueUni{% endblock %}
+
+{% block content %}
+  <section class="card max-w-xl mx-auto text-center py-12 px-6 space-y-4">
+    <div class="text-5xl font-extrabold text-blue-700">404</div>
+    <h1 class="text-xl sm:text-2xl font-bold text-slate-900">
+      Không tìm thấy trang hoặc hồ sơ yêu cầu
+    </h1>
+    <p class="text-sm text-slate-600 leading-relaxed">
+      Đường dẫn bạn truy cập không tồn tại hoặc hồ sơ gia sư đã bị gỡ khỏi hệ thống HueUni.
+    </p>
+    <div class="flex flex-wrap justify-center gap-3 pt-2">
+      <a href="/" class="btn btn-outline">🏠 Về Trang chủ</a>
+      <a href="/tutors" class="btn btn-primary">🔍 Tìm gia sư tại Huế</a>
+    </div>
+  </section>
+{% endblock %}

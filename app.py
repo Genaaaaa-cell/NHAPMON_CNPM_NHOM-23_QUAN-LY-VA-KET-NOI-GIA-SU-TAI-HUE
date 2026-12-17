@@ -1,5 +1,4 @@
 # HUEUNI - Flask / MySQL
-from werkzeug.utils import secure_filename
 from collections import defaultdict
 import hmac
 import os
@@ -12,8 +11,6 @@ import click
 from flask import Flask, abort, flash, jsonify, redirect, render_template, request, session, url_for
 from mysql.connector import Error as MySQLError
 
-from flask import flash, redirect, render_template, request, session, url_for
-from services.auth_service import role_required
 from services.class_service import create_class_post, get_class_form_options
 
 from services.auth_service import login_required
@@ -25,8 +22,14 @@ from services.api_access import is_api_request, role_required
 from services.auth_service import AuthService
 from services.catalog import page_data
 from services.matching_service import build_tutors_page_data
-from database.db import db_cursor
 from services.contact_api import contact_bp
+from services.tutor_profile_service import (
+    build_tutor_detail_data,
+    get_tutor_profile_by_user_id,
+    get_tutor_profile_form_options,
+    update_tutor_profile_info,
+    upload_student_card,
+)
 app = Flask(__name__)
 
 _secret_key = os.environ.get("FLASK_SECRET_KEY")
@@ -41,6 +44,7 @@ app.config.update(
     SESSION_COOKIE_HTTPONLY=True,
     SESSION_COOKIE_SAMESITE="Lax",
     SESSION_COOKIE_SECURE=os.getenv("FLASK_COOKIE_SECURE", "").lower() in ("1", "true", "yes"),
+    MAX_CONTENT_LENGTH=2 * 1024 * 1024,
 )
 
 app.register_blueprint(contact_bp)
@@ -148,6 +152,21 @@ def forbidden_error(exc):
         return jsonify(error="Bạn không có quyền truy cập tài nguyên này."), 403
     flash("Bạn không có quyền truy cập chức năng này.", "danger")
     return redirect(url_for("home"))
+
+
+@app.errorhandler(404)
+def not_found_error(exc):
+    if is_api_request():
+        return jsonify(error="Không tìm thấy tài nguyên yêu cầu."), 404
+    return render_template("404.html"), 404
+
+
+@app.errorhandler(413)
+def request_entity_too_large(exc):
+    if is_api_request():
+        return jsonify(error="Dung lượng tệp tải lên vượt quá giới hạn tối đa 2MB."), 413
+    flash("Dung lượng tệp tải lên vượt quá giới hạn cho phép (tối đa 2MB).", "danger")
+    return redirect(request.referrer or url_for("tutor_profile"))
 
 
 @app.errorhandler(MySQLError)
@@ -310,7 +329,10 @@ def tutors():
 
 @app.route("/tutors/<int:tutor_id>")
 def tutor_detail(tutor_id):
-    return render_template("index.html", **page_data(tutor_id=tutor_id))
+    detail_data = build_tutor_detail_data(tutor_id, request.args)
+    if detail_data is None:
+        abort(404)
+    return render_template("tutor_detail.html", **detail_data)
 
 
 @app.route("/classes")
@@ -331,6 +353,41 @@ def parent_pages():
     return render_template("index.html", **page_data())
 
 
+@app.route("/tutor/profile", methods=["GET", "POST"])
+@role_required("TUTOR")
+def tutor_profile():
+    user_id = session.get("user_id")
+    status_code = 200
+
+    if request.method == "POST":
+        action = request.form.get("action", "").strip()
+        has_card_file = "student_card_image" in request.files
+
+        if action == "update_profile" and not has_card_file:
+            ok, msg = update_tutor_profile_info(user_id, request.form)
+            flash(msg, "success" if ok else "danger")
+            if ok:
+                return redirect(url_for("tutor_profile"))
+            status_code = 400
+        else:
+            ok, msg, _ = upload_student_card(user_id, request.files.get("student_card_image"))
+            flash(msg, "success" if ok else "danger")
+            if ok:
+                return redirect(url_for("tutor_profile"))
+            status_code = 400
+
+    profile = get_tutor_profile_by_user_id(user_id)
+    if not profile:
+        flash("Không tìm thấy hồ sơ gia sư cho tài khoản của bạn.", "danger")
+        return redirect(url_for("home"))
+
+    options = get_tutor_profile_form_options()
+    return (
+        render_template("tutor_profile.html", profile=profile, options=options),
+        status_code,
+    )
+
+
 @app.route("/tutor/applications")
 @role_required("TUTOR")
 def tutor_pages():
@@ -339,205 +396,6 @@ def tutor_pages():
 
 
 
-@app.route("/tutor/profile", methods=["GET", "POST"])
-@role_required("TUTOR")
-def tutor_profile():
-    user_id = session.get("user_id")
-
-    if request.method == "POST":
-        action = request.form.get("action", "update_profile")
-
-        try:
-            if action == "upload_card":
-                image = request.files.get("student_card_image")
-
-                if not image or not image.filename:
-                    raise ValueError("Vui lòng chọn ảnh thẻ sinh viên.")
-
-                filename = secure_filename(image.filename)
-                extension = filename.rsplit(".", 1)[-1].lower() if "." in filename else ""
-
-                allowed_extensions = {"jpg", "jpeg", "png", "webp"}
-
-                if extension not in allowed_extensions:
-                    raise ValueError("Chỉ chấp nhận ảnh JPG, JPEG, PNG hoặc WEBP.")
-
-                image_data = image.stream.read(2 * 1024 * 1024 + 1)
-
-                if not image_data:
-                    raise ValueError("File ảnh không hợp lệ.")
-
-                if len(image_data) > 2 * 1024 * 1024:
-                    raise ValueError("Dung lượng ảnh tối đa là 2 MB.")
-
-                stored_filename = f"card_{user_id}_{secrets.token_hex(8)}.{extension}"
-                upload_path = os.path.join(
-                    app.root_path, "static", "uploads", stored_filename
-                )
-
-                with open(upload_path, "wb") as uploaded_file:
-                    uploaded_file.write(image_data)
-
-                image_path = f"uploads/{stored_filename}"
-
-                with db_cursor(write=True) as cur:
-                    cur.execute(
-                        """
-                        UPDATE tutor_profiles
-                        SET student_card_image = %s,
-                            verify_status = 'PENDING'
-                        WHERE user_id = %s
-                        """,
-                        (image_path, user_id),
-                    )
-
-                    if cur.rowcount == 0:
-                        cur.execute(
-                            "SELECT id FROM tutor_profiles WHERE user_id = %s",
-                            (user_id,),
-                        )
-                        if not cur.fetchone():
-                            raise ValueError("Không tìm thấy hồ sơ gia sư.")
-
-                flash("Tải ảnh thẻ thành công. Hồ sơ đang chờ xác thực.", "success")
-
-            elif action == "update_profile":
-                university_id = request.form.get("university_id") or None
-                area_id = request.form.get("area_id") or None
-                subject_id = request.form.get("subject_id") or None
-
-                university_id = int(university_id) if university_id else None
-                area_id = int(area_id) if area_id else None
-                subject_id = int(subject_id) if subject_id else None
-
-                student_card_id = request.form.get("student_card_id", "").strip()
-                latitude_text = request.form.get("latitude", "").strip()
-                longitude_text = request.form.get("longitude", "").strip()
-                hourly_rate = float(request.form.get("hourly_rate", "0"))
-                availability_status = request.form.get("availability_status", "")
-                bio = request.form.get("bio", "").strip()
-
-                if not student_card_id or len(student_card_id) > 50:
-                    raise ValueError("Mã sinh viên không được để trống và tối đa 50 ký tự.")
-
-                if not 50000 <= hourly_rate <= 5000000:
-                    raise ValueError("Học phí phải từ 50.000 đến 5.000.000 đồng.")
-
-                if availability_status not in ("AVAILABLE", "TEACHING", "PAUSED"):
-                    raise ValueError("Trạng thái nhận lớp không hợp lệ.")
-
-                if bool(latitude_text) != bool(longitude_text):
-                    raise ValueError("Bạn cần nhập cả vĩ độ và kinh độ.")
-
-                latitude = float(latitude_text) if latitude_text else None
-                longitude = float(longitude_text) if longitude_text else None
-
-                if latitude is not None:
-                    if not -90 <= latitude <= 90:
-                        raise ValueError("Vĩ độ phải nằm trong khoảng -90 đến 90.")
-
-                    if not -180 <= longitude <= 180:
-                        raise ValueError("Kinh độ phải nằm trong khoảng -180 đến 180.")
-
-                with db_cursor(write=True) as cur:
-                    cur.execute(
-                        """
-                        SELECT id
-                        FROM tutor_profiles
-                        WHERE student_card_id = %s AND user_id <> %s
-                        LIMIT 1
-                        """,
-                        (student_card_id, user_id),
-                    )
-
-                    if cur.fetchone():
-                        raise ValueError("Mã sinh viên này đã được sử dụng.")
-
-                    cur.execute(
-                        """
-                        UPDATE tutor_profiles
-                        SET university_id = %s,
-                            area_id = %s,
-                            subject_id = %s,
-                            student_card_id = %s,
-                            latitude = %s,
-                            longitude = %s,
-                            hourly_rate = %s,
-                            availability_status = %s,
-                            bio = %s
-                        WHERE user_id = %s
-                        """,
-                        (
-                            university_id,
-                            area_id,
-                            subject_id,
-                            student_card_id,
-                            latitude,
-                            longitude,
-                            hourly_rate,
-                            availability_status,
-                            bio,
-                            user_id,
-                        ),
-                    )
-
-                    if cur.rowcount == 0:
-                        cur.execute(
-                            "SELECT id FROM tutor_profiles WHERE user_id = %s",
-                            (user_id,),
-                        )
-                        if not cur.fetchone():
-                            raise ValueError("Không tìm thấy hồ sơ gia sư.")
-
-                flash("Cập nhật hồ sơ gia sư thành công!", "success")
-
-            else:
-                raise ValueError("Thao tác không hợp lệ.")
-
-            return redirect(url_for("tutor_profile"))
-
-        except ValueError as e:
-            flash(str(e), "danger")
-
-    with db_cursor() as cur:
-        cur.execute(
-            """
-            SELECT tp.*,
-                   u.full_name, u.username, u.email, u.phone,
-                   un.name AS university_name
-            FROM tutor_profiles tp
-            JOIN users u ON tp.user_id = u.id
-            LEFT JOIN universities un ON tp.university_id = un.id
-            WHERE tp.user_id = %s
-            LIMIT 1
-            """,
-            (user_id,),
-        )
-        profile = cur.fetchone()
-
-        cur.execute("SELECT id, name FROM universities ORDER BY name")
-        universities_list = cur.fetchall()
-
-        cur.execute("SELECT id, name FROM subjects ORDER BY name")
-        subjects_list = cur.fetchall()
-
-        cur.execute("SELECT id, name FROM areas ORDER BY name")
-        areas_list = cur.fetchall()
-
-    if not profile:
-        abort(404)
-
-    options = {
-        "universities": universities_list,
-        "subjects": subjects_list,
-        "areas": areas_list,
-    }
-
-    return render_template(
-        "tutor_profile.html",
-        profile=profile,
-        options=options,
-    )
 @app.route("/admin")
 @role_required("ADMIN")
 def admin_dashboard():

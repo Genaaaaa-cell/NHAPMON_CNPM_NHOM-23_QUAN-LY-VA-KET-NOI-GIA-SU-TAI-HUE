@@ -135,6 +135,8 @@ def get_tutor_profile_by_user_id(user_id: int) -> Optional[Dict[str, Any]]:
                 tp.id AS tutor_id,
                 tp.university_id,
                 tp.area_id,
+                tp.latitude,
+                tp.longitude,
                 tp.subject_id,
                 tp.student_card_id,
                 tp.student_card_image,
@@ -246,13 +248,24 @@ def upload_student_card(
 
 
 def update_tutor_profile_info(user_id: int, form_data: Dict[str, Any]) -> Tuple[bool, str]:
-    """Cập nhật thông tin giảng dạy của Gia sư trên trang /tutor/profile."""
+    """Cập nhật thông tin hồ sơ gia sư."""
+
     university_id_raw = (form_data.get("university_id") or "").strip()
     subject_id_raw = (form_data.get("subject_id") or "").strip()
     area_id_raw = (form_data.get("area_id") or "").strip()
+    student_card_id = (form_data.get("student_card_id") or "").strip()
+    latitude_raw = (form_data.get("latitude") or "").strip()
+    longitude_raw = (form_data.get("longitude") or "").strip()
     hourly_rate_raw = (form_data.get("hourly_rate") or "").strip()
     availability = (form_data.get("availability_status") or "AVAILABLE").strip().upper()
     bio = (form_data.get("bio") or "").strip()
+
+    # Kiểm tra mã sinh viên
+    if not student_card_id:
+        return False, "Vui lòng nhập mã số sinh viên."
+
+    if len(student_card_id) > 50:
+        return False, "Mã số sinh viên tối đa 50 ký tự."
 
     if availability not in _ALLOWED_AVAILABILITY:
         return False, "Trạng thái nhận lớp không hợp lệ."
@@ -270,36 +283,93 @@ def update_tutor_profile_info(user_id: int, form_data: Dict[str, Any]) -> Tuple[
     ok_u, university_id, err_u = _opt_pos_int(university_id_raw, "Trường đại học")
     if not ok_u:
         return False, err_u
+
     ok_s, subject_id, err_s = _opt_pos_int(subject_id_raw, "Môn học")
     if not ok_s:
         return False, err_s
+
     ok_a, area_id, err_a = _opt_pos_int(area_id_raw, "Khu vực dạy")
     if not ok_a:
         return False, err_a
 
+    # Kiểm tra học phí
     try:
         hourly_rate = float(hourly_rate_raw) if hourly_rate_raw else 150000.0
-        if hourly_rate < 50000 or hourly_rate > 5000000:
+        if not (50000 <= hourly_rate <= 5000000):
             return False, "Mức thù lao/buổi phải nằm trong khoảng 50.000₫ – 5.000.000₫."
     except ValueError:
         return False, "Mức thù lao/buổi không đúng định dạng số."
 
+    # Kiểm tra GPS: phải nhập cả hai hoặc để trống cả hai
+    if bool(latitude_raw) != bool(longitude_raw):
+        return False, "Vui lòng nhập cả vĩ độ và kinh độ."
+
+    latitude = None
+    longitude = None
+
+    if latitude_raw and longitude_raw:
+        latitude = _parse_finite_float(latitude_raw)
+        longitude = _parse_finite_float(longitude_raw)
+
+        if latitude is None or longitude is None:
+            return False, "Tọa độ GPS không đúng định dạng số."
+
+        if not (-90 <= latitude <= 90):
+            return False, "Vĩ độ phải nằm trong khoảng -90 đến 90."
+
+        if not (-180 <= longitude <= 180):
+            return False, "Kinh độ phải nằm trong khoảng -180 đến 180."
+
+
     with db_cursor(write=True) as cur:
+        # Kiểm tra mã sinh viên đã được tài khoản khác sử dụng chưa
+        cur.execute(
+            """
+            SELECT id
+            FROM tutor_profiles
+            WHERE student_card_id = %s AND user_id <> %s
+            LIMIT 1
+            """,
+            (student_card_id, user_id),
+        )
+
+        if cur.fetchone():
+            return False, "Mã số sinh viên này đã được sử dụng."
+
+        # Cập nhật hồ sơ gia sư
         cur.execute(
             """
             UPDATE tutor_profiles
             SET university_id = %s,
                 subject_id = %s,
                 area_id = %s,
+                student_card_id = %s,
+                latitude = %s,
+                longitude = %s,
                 hourly_rate = %s,
                 availability_status = %s,
                 bio = %s
             WHERE user_id = %s
             """,
-            (university_id, subject_id, area_id, hourly_rate, availability, bio, user_id),
+            (
+                university_id,
+                subject_id,
+                area_id,
+                student_card_id,
+                latitude,
+                longitude,
+                hourly_rate,
+                availability,
+                bio,
+                user_id,
+            ),
         )
+
         if cur.rowcount == 0:
-            cur.execute("SELECT id FROM tutor_profiles WHERE user_id = %s", (user_id,))
+            cur.execute(
+                "SELECT id FROM tutor_profiles WHERE user_id = %s",
+                (user_id,),
+            )
             if not cur.fetchone():
                 return False, "Không tìm thấy hồ sơ gia sư."
 

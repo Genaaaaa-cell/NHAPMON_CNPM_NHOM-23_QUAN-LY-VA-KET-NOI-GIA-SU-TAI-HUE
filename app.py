@@ -11,8 +11,6 @@ import click
 from flask import Flask, abort, flash, jsonify, redirect, render_template, request, session, url_for
 from mysql.connector import Error as MySQLError
 
-from flask import flash, redirect, render_template, request, session, url_for
-from services.auth_service import role_required
 from services.class_service import create_class_post, get_class_form_options
 
 from services.auth_service import login_required
@@ -32,7 +30,6 @@ from services.tutor_profile_service import (
     update_tutor_profile_info,
     upload_student_card,
 )
-
 app = Flask(__name__)
 
 _secret_key = os.environ.get("FLASK_SECRET_KEY")
@@ -47,7 +44,7 @@ app.config.update(
     SESSION_COOKIE_HTTPONLY=True,
     SESSION_COOKIE_SAMESITE="Lax",
     SESSION_COOKIE_SECURE=os.getenv("FLASK_COOKIE_SECURE", "").lower() in ("1", "true", "yes"),
-    MAX_CONTENT_LENGTH=10 * 1024 * 1024,
+    MAX_CONTENT_LENGTH=2 * 1024 * 1024,
 )
 
 app.register_blueprint(contact_bp)
@@ -398,6 +395,7 @@ def tutor_pages():
     return render_template("index.html", **page_data())
 
 
+
 @app.route("/admin")
 @role_required("ADMIN")
 def admin_dashboard():
@@ -421,4 +419,3 @@ def post_class():
 
 if __name__ == "__main__":
     app.run(port=5000)
-    app.run(debug=True)

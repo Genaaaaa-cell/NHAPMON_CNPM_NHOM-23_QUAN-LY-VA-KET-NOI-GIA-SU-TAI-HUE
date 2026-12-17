@@ -209,7 +209,14 @@
               <div class="text-sm font-bold text-blue-700">
                 {{ "{:,.0f}".format(tutor.hourly_rate | float) }} ₫<span class="text-xs font-normal text-slate-500">/buổi</span>
               </div>
-              <a href="/tutors/{{ tutor.tutor_id }}" class="text-xs font-semibold text-blue-700 hover:underline">
+              {% if filters.lat and filters.lon %}
+                {% set detail_href = url_for('tutor_detail', tutor_id=tutor.tutor_id, lat=filters.lat, lon=filters.lon) %}
+              {% elif filters.area %}
+                {% set detail_href = url_for('tutor_detail', tutor_id=tutor.tutor_id, area=filters.area) %}
+              {% else %}
+                {% set detail_href = url_for('tutor_detail', tutor_id=tutor.tutor_id) %}
+              {% endif %}
+              <a href="{{ detail_href }}" class="text-xs font-semibold text-blue-700 hover:underline">
                 Xem hồ sơ →
               </a>
             </div>

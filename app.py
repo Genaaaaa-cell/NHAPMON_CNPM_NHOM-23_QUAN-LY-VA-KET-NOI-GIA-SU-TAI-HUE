@@ -26,6 +26,7 @@ from services.catalog import page_data
 from services.matching_service import build_tutors_page_data
 from services.contact_api import contact_bp
 from services.tutor_profile_service import (
+    build_tutor_detail_data,
     get_tutor_profile_by_user_id,
     get_tutor_profile_form_options,
     update_tutor_profile_info,
@@ -154,6 +155,13 @@ def forbidden_error(exc):
         return jsonify(error="Bạn không có quyền truy cập tài nguyên này."), 403
     flash("Bạn không có quyền truy cập chức năng này.", "danger")
     return redirect(url_for("home"))
+
+
+@app.errorhandler(404)
+def not_found_error(exc):
+    if is_api_request():
+        return jsonify(error="Không tìm thấy tài nguyên yêu cầu."), 404
+    return render_template("404.html"), 404
 
 
 @app.errorhandler(413)
@@ -324,7 +332,10 @@ def tutors():
 
 @app.route("/tutors/<int:tutor_id>")
 def tutor_detail(tutor_id):
-    return render_template("index.html", **page_data(tutor_id=tutor_id))
+    detail_data = build_tutor_detail_data(tutor_id, request.args)
+    if detail_data is None:
+        abort(404)
+    return render_template("tutor_detail.html", **detail_data)
 
 
 @app.route("/classes")

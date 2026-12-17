@@ -12,7 +12,7 @@ Quy chuẩn bảo mật:
 import os
 from pathlib import Path
 import re
-from typing import Any, Dict, Optional, Tuple
+from typing import Any, Dict, List, Mapping, Optional, Tuple
 import uuid
 
 from werkzeug.datastructures import FileStorage
@@ -20,6 +20,13 @@ from werkzeug.utils import secure_filename
 
 from database.config import BASE_DIR
 from database.db import db_cursor
+from services.matching_service import (
+    HUE_AREA_COORDS,
+    HUE_CENTER_COORDS,
+    MatchingService,
+    _parse_finite_float,
+    resolve_area_coords,
+)
 
 ALLOWED_CARD_EXTENSIONS = {".jpg", ".jpeg", ".png", ".webp"}
 MAX_CARD_SIZE_BYTES = 2 * 1024 * 1024  # 2 MB
@@ -297,3 +304,262 @@ def update_tutor_profile_info(user_id: int, form_data: Dict[str, Any]) -> Tuple[
                 return False, "Không tìm thấy hồ sơ gia sư."
 
     return True, "Đã cập nhật thông tin hồ sơ gia sư thành công."
+
+
+_AVAILABILITY_LABELS = {
+    "AVAILABLE": ("Sẵn sàng nhận lớp", "badge-success"),
+    "TEACHING": ("Đang giảng dạy", "badge-primary"),
+    "PAUSED": ("Tạm ngưng nhận lớp", "badge-secondary"),
+}
+
+
+def build_tutor_detail_data(
+    tutor_id: int,
+    args: Optional[Mapping[str, str]] = None,
+) -> Optional[Dict[str, Any]]:
+    """
+    Lấy dữ liệu đầy đủ cho trang Chi tiết Gia sư (/tutors/<tutor_id>):
+      - Thông tin gia sư, trường ĐH, môn dạy, khu vực, học phí, mô tả kinh nghiệm
+      - Trạng thái huy hiệu xác thực thẻ SV (verify_status == 'VERIFIED')
+      - Khoảng cách Haversine (km) từ GPS / khu vực phụ huynh chọn / trung tâm TP. Huế
+      - Danh sách nhận xét & thống kê số sao từ bảng reviews
+      - Danh sách gia sư xác thực gợi ý khác
+    Trả về None nếu tutor_id không tồn tại hoặc tài khoản không hoạt động.
+    """
+    if tutor_id is None or int(tutor_id) <= 0:
+        return None
+
+    query_args = args or {}
+    with db_cursor() as cur:
+        cur.execute(
+            """
+            SELECT
+                tp.id AS tutor_id,
+                u.id AS user_id,
+                u.full_name,
+                u.avatar_url,
+                u.is_verified AS user_is_verified,
+                tp.university_id,
+                COALESCE(uni.code, '') AS university_code,
+                COALESCE(uni.name, '') AS university_name,
+                tp.subject_id,
+                COALESCE(s.name, '') AS subject_name,
+                COALESCE(s.education_level, '') AS education_level,
+                tp.area_id,
+                COALESCE(a.name, '') AS area_name,
+                tp.verify_status,
+                tp.latitude,
+                tp.longitude,
+                tp.hourly_rate,
+                tp.availability_status,
+                tp.rating,
+                COALESCE(tp.bio, '') AS bio,
+                tp.created_at
+            FROM tutor_profiles tp
+            INNER JOIN users u ON u.id = tp.user_id
+            LEFT JOIN universities uni ON uni.id = tp.university_id
+            LEFT JOIN subjects s ON s.id = tp.subject_id
+            LEFT JOIN areas a ON a.id = tp.area_id
+            WHERE tp.id = %s
+              AND u.is_active = 1
+              AND u.role = 'TUTOR'
+            LIMIT 1
+            """,
+            (int(tutor_id),),
+        )
+        tutor_row = cur.fetchone()
+        if not tutor_row:
+            return None
+
+        cur.execute("SELECT id AS area_id, name AS area_name FROM areas ORDER BY id")
+        areas: List[Dict[str, Any]] = cur.fetchall()
+
+        cur.execute(
+            """
+            SELECT
+                r.id AS review_id,
+                r.rating,
+                COALESCE(r.comment, '') AS comment,
+                r.created_at,
+                COALESCE(p.full_name, 'Phụ huynh HueUni') AS parent_name,
+                l.lesson_date,
+                COALESCE(l.topic, '') AS lesson_topic,
+                COALESCE(c.grade, '') AS class_grade,
+                COALESCE(s.name, '') AS subject_name
+            FROM reviews r
+            LEFT JOIN users p ON p.id = r.parent_id
+            LEFT JOIN lessons l ON l.id = r.lesson_id
+            LEFT JOIN classes c ON c.id = l.class_id
+            LEFT JOIN subjects s ON s.id = c.subject_id
+            WHERE r.tutor_id = %s
+            ORDER BY r.created_at DESC, r.id DESC
+            """,
+            (int(tutor_id),),
+        )
+        reviews: List[Dict[str, Any]] = cur.fetchall()
+
+        cur.execute(
+            """
+            SELECT COUNT(*) AS completed_lessons
+            FROM lessons l
+            INNER JOIN classes c ON c.id = l.class_id
+            WHERE c.tutor_id = %s AND l.status = 'COMPLETED'
+            """,
+            (int(tutor_id),),
+        )
+        completed_lessons = int(cur.fetchone()["completed_lessons"])
+
+        cur.execute(
+            """
+            SELECT COUNT(*) AS matched_classes
+            FROM classes
+            WHERE tutor_id = %s AND status IN ('MATCHED', 'IN_PROGRESS', 'COMPLETED')
+            """,
+            (int(tutor_id),),
+        )
+        matched_classes = int(cur.fetchone()["matched_classes"])
+
+        cur.execute(
+            """
+            SELECT
+                tp.id AS tutor_id,
+                u.full_name,
+                COALESCE(uni.name, '') AS university_name,
+                COALESCE(s.name, '') AS subject_name,
+                COALESCE(a.name, '') AS area_name,
+                tp.hourly_rate,
+                tp.rating,
+                tp.verify_status
+            FROM tutor_profiles tp
+            INNER JOIN users u ON u.id = tp.user_id
+            LEFT JOIN universities uni ON uni.id = tp.university_id
+            LEFT JOIN subjects s ON s.id = tp.subject_id
+            LEFT JOIN areas a ON a.id = tp.area_id
+            WHERE tp.id != %s
+              AND u.is_active = 1
+              AND u.role = 'TUTOR'
+              AND tp.verify_status = 'VERIFIED'
+              AND tp.availability_status != 'PAUSED'
+            ORDER BY
+                CASE WHEN tp.subject_id = %s THEN 1 ELSE 0 END DESC,
+                CASE WHEN tp.area_id = %s THEN 1 ELSE 0 END DESC,
+                tp.rating DESC,
+                tp.id ASC
+            LIMIT 3
+            """,
+            (int(tutor_id), tutor_row["subject_id"], tutor_row["area_id"]),
+        )
+        related_tutors = cur.fetchall()
+
+    tutor = dict(tutor_row)
+    tutor["is_verified"] = tutor["verify_status"] == "VERIFIED"
+    tutor["hourly_rate"] = float(tutor["hourly_rate"]) if tutor["hourly_rate"] is not None else 0.0
+    tutor["rating"] = float(tutor["rating"]) if tutor["rating"] is not None else 0.0
+    avail_label, avail_badge = _AVAILABILITY_LABELS.get(
+        tutor.get("availability_status") or "AVAILABLE",
+        ("Sẵn sàng nhận lớp", "badge-success"),
+    )
+    tutor["availability_label"] = avail_label
+    tutor["availability_badge"] = avail_badge
+
+    # Thống kê đánh giá từ bảng reviews
+    review_count = len(reviews)
+    star_counts = {5: 0, 4: 0, 3: 0, 2: 0, 1: 0}
+    rating_sum = 0
+    for rev in reviews:
+        val = int(rev.get("rating") or 0)
+        if 1 <= val <= 5:
+            star_counts[val] += 1
+            rating_sum += val
+
+    avg_rating = round(rating_sum / review_count, 2) if review_count > 0 else tutor["rating"]
+    star_breakdown = [
+        {
+            "star": star,
+            "count": star_counts[star],
+            "percent": round(star_counts[star] * 100 / review_count) if review_count > 0 else 0,
+        }
+        for star in (5, 4, 3, 2, 1)
+    ]
+
+    # Tính khoảng cách Haversine từ vị trí phụ huynh (GPS / khu vực) hoặc trung tâm TP. Huế
+    area_param = (query_args.get("area") or "").strip()
+    lat_raw = (query_args.get("lat") or "").strip()
+    lon_raw = (query_args.get("lon") or "").strip()
+
+    parsed_lat = _parse_finite_float(lat_raw)
+    parsed_lon = _parse_finite_float(lon_raw)
+    has_custom_gps = (
+        parsed_lat is not None
+        and parsed_lon is not None
+        and -90.0 <= parsed_lat <= 90.0
+        and -180.0 <= parsed_lon <= 180.0
+    )
+
+    origin_coords = HUE_CENTER_COORDS
+    origin_label = "trung tâm TP. Huế"
+    selected_area = ""
+
+    if has_custom_gps:
+        origin_coords = (parsed_lat, parsed_lon)
+        origin_label = f"vị trí GPS ({parsed_lat:.4f}, {parsed_lon:.4f})"
+    elif area_param:
+        matched_area_name, resolved_coords = resolve_area_coords(area_param, areas)
+        if resolved_coords is not None and matched_area_name:
+            origin_coords = resolved_coords
+            origin_label = f"khu vực {matched_area_name}"
+            selected_area = area_param
+
+    tutor_lat = float(tutor["latitude"]) if tutor["latitude"] is not None else None
+    tutor_lon = float(tutor["longitude"]) if tutor["longitude"] is not None else None
+    distance_estimated = False
+
+    if (tutor_lat is None or tutor_lon is None) and tutor["area_name"]:
+        fallback_coords = HUE_AREA_COORDS.get(tutor["area_name"])
+        if fallback_coords:
+            tutor_lat, tutor_lon = fallback_coords
+            distance_estimated = True
+
+    distance_km: Optional[float] = None
+    proximity_label = ""
+    proximity_badge = "badge-primary"
+    if tutor_lat is not None and tutor_lon is not None:
+        distance_km = MatchingService.haversine_distance(
+            origin_coords[0],
+            origin_coords[1],
+            tutor_lat,
+            tutor_lon,
+        )
+        if distance_km <= 3.0:
+            proximity_label = "Rất gần (trong bán kính 3 km)"
+            proximity_badge = "badge-success"
+        elif distance_km <= 5.0:
+            proximity_label = "Trong bán kính ưu tiên 5 km"
+            proximity_badge = "badge-primary"
+        else:
+            proximity_label = "Ngoài bán kính 5 km"
+            proximity_badge = "badge-warning"
+
+    return {
+        "tutor": tutor,
+        "reviews": reviews,
+        "review_summary": {
+            "count": review_count,
+            "avg_rating": avg_rating,
+            "star_breakdown": star_breakdown,
+            "completed_lessons": completed_lessons,
+            "matched_classes": matched_classes,
+        },
+        "distance": {
+            "km": distance_km,
+            "origin_label": origin_label,
+            "estimated": distance_estimated,
+            "proximity_label": proximity_label,
+            "proximity_badge": proximity_badge,
+            "selected_area": selected_area,
+            "lat": lat_raw if has_custom_gps else "",
+            "lon": lon_raw if has_custom_gps else "",
+        },
+        "areas": areas,
+        "related_tutors": related_tutors,
+    }

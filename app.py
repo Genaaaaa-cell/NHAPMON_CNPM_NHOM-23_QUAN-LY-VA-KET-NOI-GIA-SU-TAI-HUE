@@ -11,7 +11,6 @@ import click
 from flask import Flask, abort, flash, jsonify, redirect, render_template, request, session, url_for
 from mysql.connector import Error as MySQLError
 
-from flask import flash, redirect, render_template, request, session, url_for
 from services.auth_service import role_required
 from services.class_service import create_class_post, get_class_form_options
 
@@ -333,7 +332,7 @@ def post_class():
         ok, msg = create_class_post(parent_id, request.form)
         if ok:
             flash(msg, "success")
-            return redirect(url_for("classes_list"))
+            return redirect("/classes")
         flash(msg, "danger")
 
     subjects, areas = get_class_form_options()
@@ -342,4 +341,3 @@ def post_class():
 
 if __name__ == "__main__":
     app.run(port=5000)
-    app.run(debug=True)

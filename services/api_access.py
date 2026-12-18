@@ -42,14 +42,14 @@ def login_required(view_func):
             if is_api_request():
                 abort(401)
             flash("Vui lòng đăng nhập để truy cập trang này.", "warning")
-            return redirect(url_for("login"))
+            return redirect(url_for("auth.login"))
         user = _get_active_session_user()
         if not user:
             session.clear()
             if is_api_request():
                 abort(401)
             flash("Phiên đăng nhập không hợp lệ hoặc tài khoản đã bị khóa.", "danger")
-            return redirect(url_for("login"))
+            return redirect(url_for("auth.login"))
         return view_func(*args, **kwargs)
 
     return wrapped
@@ -68,20 +68,20 @@ def role_required(*allowed_roles):
                 if is_api_request():
                     abort(401)
                 flash("Vui lòng đăng nhập để truy cập trang này.", "warning")
-                return redirect(url_for("login"))
+                return redirect(url_for("auth.login"))
             user = _get_active_session_user()
             if not user:
                 session.clear()
                 if is_api_request():
                     abort(401)
                 flash("Phiên đăng nhập không hợp lệ hoặc tài khoản đã bị khóa.", "danger")
-                return redirect(url_for("login"))
+                return redirect(url_for("auth.login"))
             current_role = str(user["role"]).upper()
             if current_role not in normalized:
                 if is_api_request():
                     abort(403)
                 flash("Bạn không có quyền truy cập chức năng này.", "danger")
-                return redirect(url_for("home"))
+                return redirect(url_for("auth.home"))
             return view_func(*args, **kwargs)
 
         return wrapped

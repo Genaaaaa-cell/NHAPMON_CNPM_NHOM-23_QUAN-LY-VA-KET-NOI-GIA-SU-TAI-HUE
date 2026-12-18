@@ -53,6 +53,16 @@ app.config.update(
 
 app.register_blueprint(contact_bp)
 
+from routes.auth_bp import auth_bp
+from routes.tutor_bp import tutor_bp
+from routes.class_bp import class_bp
+from routes.admin_bp import admin_bp
+
+app.register_blueprint(auth_bp)
+app.register_blueprint(tutor_bp)
+app.register_blueprint(class_bp)
+app.register_blueprint(admin_bp)
+
 _EMAIL_RE = re.compile(r"^[^\s@]+@[^\s@]+\.[^\s@]+$")
 _RATE_BUCKETS = defaultdict(list)
 _RATE_LIMITS = {
@@ -102,7 +112,7 @@ def security_guards():
             if is_api_request():
                 return jsonify(error="Quá nhiều yêu cầu, vui lòng thử lại sau ít phút."), 429
             flash("Bạn thao tác quá nhanh, vui lòng thử lại sau ít phút.", "danger")
-            return redirect(url_for("login")), 429
+            return redirect(url_for("auth.login")), 429
         recent.append(now)
         _RATE_BUCKETS[bucket_key] = recent
 
@@ -139,7 +149,7 @@ def bad_request_error(exc):
     if is_api_request():
         return jsonify(error="Yêu cầu không hợp lệ."), 400
     flash("Phiên biểu mẫu không hợp lệ hoặc đã hết hạn. Vui lòng thử lại.", "danger")
-    return redirect(request.referrer or url_for("home"))
+    return redirect(request.referrer or url_for("auth.home"))
 
 
 @app.errorhandler(401)
@@ -147,7 +157,7 @@ def unauthorized_error(exc):
     if is_api_request():
         return jsonify(error="Vui lòng đăng nhập để tiếp tục."), 401
     flash("Vui lòng đăng nhập để truy cập trang này.", "warning")
-    return redirect(url_for("login"))
+    return redirect(url_for("auth.login"))
 
 
 @app.errorhandler(403)
@@ -155,7 +165,7 @@ def forbidden_error(exc):
     if is_api_request():
         return jsonify(error="Bạn không có quyền truy cập tài nguyên này."), 403
     flash("Bạn không có quyền truy cập chức năng này.", "danger")
-    return redirect(url_for("home"))
+    return redirect(url_for("auth.home"))
 
 
 @app.errorhandler(404)
@@ -167,11 +177,15 @@ def not_found_error(exc):
 
 @app.errorhandler(413)
 def request_entity_too_large(exc):
-    if is_api_request():
-        return jsonify(error="Dung lượng tệp tải lên vượt quá giới hạn tối đa 2MB."), 413
-    flash("Dung lượng tệp tải lên vượt quá giới hạn cho phép (tối đa 2MB).", "danger")
-    return redirect(request.referrer or url_for("tutor_profile"))
+    message = "Dung lượng tệp tải lên vượt quá giới hạn cho phép (tối đa 2MB)."
 
+    if is_api_request():
+        return jsonify(error=message), 400
+
+    return (
+        f'<div class="alert alert-danger" role="alert">{message}</div>',
+        400,
+    )
 
 @app.errorhandler(MySQLError)
 def database_error(exc):
@@ -186,284 +200,6 @@ def database_error(exc):
         </body></html>""",
         503,
     )
-
-
-def universities():
-    return [row["uni_name"] for row in AuthService().get_all_universities()]
-
-
-@app.route("/api")
-def api_info():
-    return jsonify(
-        project="HueUni API",
-        status="Running",
-        endpoints=["/api/contact"],
-    )
-
-
-@app.route("/")
-def home():
-    return render_template("index.html", **page_data())
-
-
-@app.route("/login", methods=["GET", "POST"])
-def login():
-    if request.method == "POST":
-        username = request.form.get("username", "").strip()
-        service = AuthService()
-        user = service.login(username, request.form.get("password", ""))
-        if user:
-            session.clear()
-            for key in ("user_id", "username", "full_name", "role"):
-                session[key] = user[key]
-            generate_csrf_token()
-            flash(f"Đăng nhập thành công! Xin chào {user['full_name']}.", "success")
-            return redirect(url_for("home"))
-        return (
-            render_template(
-                "login.html",
-                active_tab="login",
-                universities=universities(),
-                error=service.last_error,
-                form_data={"username": username},
-            ),
-            401,
-        )
-    return render_template("login.html", active_tab="login", universities=universities())
-
-
-@app.route("/register", methods=["GET", "POST"])
-def register():
-    if request.method == "POST":
-        values = {
-            k: request.form.get(k, "").strip()
-            for k in ("role", "full_name", "username", "email", "phone", "university", "student_id")
-        }
-        raw_role = (values["role"] or "TUTOR").upper()
-        if raw_role == "PARENTS":
-            raw_role = "PARENT"
-        values["role"] = raw_role
-
-        password = request.form.get("password", "")
-        errors = {}
-        if raw_role not in ("PARENT", "TUTOR"):
-            errors["role"] = "Vai trò đăng ký không hợp lệ. Chỉ cho phép Phụ huynh hoặc Gia sư."
-
-        for field in ("full_name", "username", "email", "phone"):
-            if not values[field]:
-                errors[field] = "Vui lòng nhập đầy đủ thông tin."
-        if values["email"] and not _EMAIL_RE.fullmatch(values["email"]):
-            errors["email"] = "Email không hợp lệ."
-        if password != request.form.get("confirm_password", ""):
-            errors["confirm_password"] = "Mật khẩu xác nhận không trùng khớp."
-        if raw_role == "TUTOR" and not values["student_id"]:
-            errors["student_id"] = "Gia sư cần nhập mã sinh viên."
-
-        server_error = None
-        if not errors:
-            service = AuthService()
-            if service.register(raw_password=password, **values):
-                flash("Đăng ký tài khoản thành công! Bạn có thể đăng nhập ngay.", "success")
-                return redirect(url_for("login"))
-            if service.last_error_field:
-                errors[service.last_error_field] = service.last_error
-            else:
-                server_error = service.last_error
-
-        safe_values = dict(values)
-        if safe_values["role"] not in ("PARENT", "TUTOR"):
-            safe_values["role"] = "TUTOR"
-        return (
-            render_template(
-                "login.html",
-                active_tab="register",
-                universities=universities(),
-                error=server_error,
-                errors=errors or None,
-                form_data=safe_values,
-            ),
-            400,
-        )
-    return render_template("login.html", active_tab="register", universities=universities())
-
-
-@app.route("/forgot-password", methods=["POST"])
-def forgot_password():
-    email = request.form.get("email", "").strip()
-    if not email or not _EMAIL_RE.fullmatch(email):
-        flash("Vui lòng nhập địa chỉ Email hợp lệ để khôi phục mật khẩu.", "danger")
-        return redirect(url_for("login"))
-    flash(
-        "Nếu email tồn tại trong hệ thống HueUni, hướng dẫn đặt lại mật khẩu đã được gửi.",
-        "info",
-    )
-    return redirect(url_for("login"))
-
-
-@app.route("/logout", methods=["POST", "GET"])
-def logout():
-    # Chặn Logout CSRF trên GET ở môi trường thực tế; giữ GET khi TESTING=True để tương thích test tích hợp
-    if request.method == "GET" and not app.config.get("TESTING"):
-        abort(405)
-    session.clear()
-    flash("Bạn đã đăng xuất khỏi hệ thống HueUni.", "info")
-    return redirect(url_for("home"))
-
-@app.route("/change-password", methods=["GET", "POST"])
-@login_required
-def change_password():
-    if request.method == "POST":
-        user_id = session.get("user_id")
-        ok, msg = handle_change_password(
-            user_id=user_id,
-            old_password=request.form.get("old_password", ""),
-            new_password=request.form.get("new_password", ""),
-            confirm_password=request.form.get("confirm_password", ""),
-        )
-        flash(msg, "success" if ok else "danger")
-        if ok:
-            return redirect(url_for("change_password"))
-    return render_template("change_password.html")
-
-
-@app.route("/tutors")
-def tutors():
-    return render_template("tutors.html", **build_tutors_page_data(request.args))
-
-
-@app.route("/tutors/<int:tutor_id>")
-def tutor_detail(tutor_id):
-    detail_data = build_tutor_detail_data(tutor_id, request.args)
-    if detail_data is None:
-        abort(404)
-    return render_template("tutor_detail.html", **detail_data)
-
-@app.route("/classes")
-def classes_list():
-    subject_id = request.args.get("subject", "").strip()
-    area_id = request.args.get("area", "").strip()
-
-    classes = get_open_classes(subject_id, area_id)
-    subjects, areas = get_class_form_options()
-
-    return render_template(
-        "classes.html",
-        classes=classes,
-        subjects=subjects,
-        areas=areas,
-        filters={
-            "subject": subject_id,
-            "area": area_id,
-        },
-    )
-
-
-@app.route("/classes/<int:class_id>")
-def class_detail(class_id):
-    class_info = get_class_detail(class_id)
-
-    if class_info is None:
-        abort(404)
-
-    return render_template(
-        "class_detail.html",
-        class_info=class_info,
-    )
-
-
-@app.route("/classes/<int:class_id>/apply", methods=["POST"])
-@role_required("TUTOR")
-def apply_for_class(class_id):
-    user_id = session.get("user_id")
-
-    success, message = apply_for_class_service(user_id, class_id)
-
-    if success:
-        flash(message, "success")
-    else:
-        flash(message, "warning")
-
-    return redirect(url_for("class_detail", class_id=class_id))
-
-
-@app.route("/contact")
-@app.route("/about")
-@app.route("/terms")
-def public_pages():
-    flash(f"Đang xem trang: {request.path} (Giao diện HueUni).", "info")
-    return render_template("index.html", **page_data())
-
-
-
-@app.route("/parent/my-classes")
-@role_required("PARENT")
-def parent_pages():
-    flash(f"Khu vực Phụ huynh HueUni: {request.path}.", "info")
-    return render_template("index.html", **page_data())
-
-
-@app.route("/tutor/profile", methods=["GET", "POST"])
-@role_required("TUTOR")
-def tutor_profile():
-    user_id = session.get("user_id")
-    status_code = 200
-
-    if request.method == "POST":
-        action = request.form.get("action", "").strip()
-        has_card_file = "student_card_image" in request.files
-
-        if action == "update_profile" and not has_card_file:
-            ok, msg = update_tutor_profile_info(user_id, request.form)
-            flash(msg, "success" if ok else "danger")
-            if ok:
-                return redirect(url_for("tutor_profile"))
-            status_code = 400
-        else:
-            ok, msg, _ = upload_student_card(user_id, request.files.get("student_card_image"))
-            flash(msg, "success" if ok else "danger")
-            if ok:
-                return redirect(url_for("tutor_profile"))
-            status_code = 400
-
-    profile = get_tutor_profile_by_user_id(user_id)
-    if not profile:
-        flash("Không tìm thấy hồ sơ gia sư cho tài khoản của bạn.", "danger")
-        return redirect(url_for("home"))
-
-    options = get_tutor_profile_form_options()
-    return (
-        render_template("tutor_profile.html", profile=profile, options=options),
-        status_code,
-    )
-
-
-@app.route("/tutor/applications")
-@role_required("TUTOR")
-def tutor_pages():
-    flash(f"Khu vực Gia sư HueUni: {request.path}.", "info")
-    return render_template("index.html", **page_data())
-
-
-
-@app.route("/admin")
-@role_required("ADMIN")
-def admin_dashboard():
-    flash("Chào mừng đến Trang Quản trị HueUni.", "info")
-    return render_template("index.html", **page_data())
-
-@app.route("/parent/post-class", methods=["GET", "POST"])
-@role_required("PARENT")
-def post_class():
-    if request.method == "POST":
-        parent_id = session.get("user_id")
-        ok, msg = create_class_post(parent_id, request.form)
-        if ok:
-            flash(msg, "success")
-            return redirect("/classes")
-        flash(msg, "danger")
-
-    subjects, areas = get_class_form_options()
-    return render_template("post_class.html", subjects=subjects, areas=areas)
 
 
 if __name__ == "__main__":

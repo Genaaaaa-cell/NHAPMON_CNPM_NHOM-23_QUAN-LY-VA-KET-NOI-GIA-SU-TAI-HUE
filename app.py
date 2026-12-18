@@ -12,12 +12,17 @@ import click
 from flask import Flask, abort, flash, jsonify, redirect, render_template, request, session, url_for
 from mysql.connector import Error as MySQLError
 
-from services.auth_service import role_required
-from services.class_service import create_class_post, get_class_form_options
+from services.class_service import (
+    create_class_post,
+    get_class_detail,
+    get_class_form_options,
+    get_open_classes,
+)
+from services.password_service import handle_change_password
 
 # Import database.db truoc de nap .env / database/project.env qua database.config
 from database.db import init_db
-from services.api_access import is_api_request, role_required
+from services.api_access import is_api_request, login_required, role_required
 from services.auth_service import AuthService
 from services.catalog import page_data
 from services.matching_service import build_tutors_page_data
@@ -389,7 +394,7 @@ def public_pages():
     return render_template("index.html", **page_data())
 
 
-@app.route("/parent/post-class")
+
 @app.route("/parent/my-classes")
 @role_required("PARENT")
 def parent_pages():

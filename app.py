@@ -12,15 +12,8 @@ import click
 from flask import Flask, abort, flash, jsonify, redirect, render_template, request, session, url_for
 from mysql.connector import Error as MySQLError
 
-from services.class_service import (
-    create_class_post,
-    get_class_form_options,
-    get_open_classes,
-    get_class_detail,
-)
-
-from services.auth_service import login_required
-from services.password_service import handle_change_password
+from services.auth_service import role_required
+from services.class_service import create_class_post, get_class_form_options
 
 # Import database.db truoc de nap .env / database/project.env qua database.config
 from database.db import init_db
@@ -461,7 +454,7 @@ def post_class():
         ok, msg = create_class_post(parent_id, request.form)
         if ok:
             flash(msg, "success")
-            return redirect(url_for("classes_list"))
+            return redirect("/classes")
         flash(msg, "danger")
 
     subjects, areas = get_class_form_options()

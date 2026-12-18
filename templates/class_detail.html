@@ -13,7 +13,7 @@
     <nav class="flex flex-wrap items-center gap-2 text-sm text-slate-500">
         <a href="/" class="hover:text-blue-700">Trang chủ</a>
         <span>/</span>
-        <a href="{{ url_for('classes_list') }}" class="hover:text-blue-700">Lớp học</a>
+        <a href="{{ url_for('class.classes_list') }}" class="hover:text-blue-700">Lớp học</a>
         <span>/</span>
         <span class="font-semibold text-slate-800">Chi tiết lớp #{{ class_info.id }}</span>
     </nav>
@@ -100,7 +100,7 @@
 
             {% if session.get('role') == 'TUTOR' %}
                 <form method="POST"
-                      action="{{ url_for('apply_for_class', class_id=class_info.id) }}">
+                      action="{{ url_for('class.apply_for_class', class_id=class_info.id) }}">
 
                     <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
 
@@ -114,7 +114,7 @@
                     Chỉ gia sư đã xác thực mới được ứng tuyển.
                 </p>
             {% elif not session.get('user_id') %}
-                <a href="{{ url_for('login') }}"
+                <a href="{{ url_for('auth.login') }}"
                    class="block w-full text-center rounded-xl bg-blue-700 hover:bg-blue-800 text-white font-bold p-3">
                     Đăng nhập để ứng tuyển
                 </a>
@@ -127,7 +127,7 @@
         </aside>
     </section>
 
-    <a href="{{ url_for('classes_list') }}"
+    <a href="{{ url_for('class.classes_list') }}"
        class="inline-flex items-center gap-2 text-blue-700 hover:text-blue-900 font-semibold">
         ← Quay lại danh sách lớp
     </a>

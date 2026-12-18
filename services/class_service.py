@@ -58,7 +58,7 @@ def create_class_post(parent_id: int, form_data: Dict[str, Any]) -> Tuple[bool, 
         total_sessions,
     )
 
-    with db_cursor(commit=True) as cursor:
+    with db_cursor(write=True) as cursor:
         cursor.execute(sql, params)
 
     return True, "Đăng tin tìm gia sư thành công."

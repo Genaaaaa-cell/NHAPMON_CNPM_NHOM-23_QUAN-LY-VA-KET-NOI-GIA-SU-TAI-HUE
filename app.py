@@ -1,4 +1,5 @@
 # HUEUNI - Flask / MySQL
+from services.class_application_service import apply_for_class as apply_for_class_service
 from collections import defaultdict
 import hmac
 import os
@@ -21,7 +22,13 @@ from services.auth_service import AuthService
 from services.catalog import page_data
 from services.matching_service import build_tutors_page_data
 from services.contact_api import contact_bp
-
+from services.tutor_profile_service import (
+    build_tutor_detail_data,
+    get_tutor_profile_by_user_id,
+    get_tutor_profile_form_options,
+    update_tutor_profile_info,
+    upload_student_card,
+)
 app = Flask(__name__)
 
 _secret_key = os.environ.get("FLASK_SECRET_KEY")
@@ -36,6 +43,7 @@ app.config.update(
     SESSION_COOKIE_HTTPONLY=True,
     SESSION_COOKIE_SAMESITE="Lax",
     SESSION_COOKIE_SECURE=os.getenv("FLASK_COOKIE_SECURE", "").lower() in ("1", "true", "yes"),
+    MAX_CONTENT_LENGTH=2 * 1024 * 1024,
 )
 
 app.register_blueprint(contact_bp)
@@ -143,6 +151,21 @@ def forbidden_error(exc):
         return jsonify(error="Bạn không có quyền truy cập tài nguyên này."), 403
     flash("Bạn không có quyền truy cập chức năng này.", "danger")
     return redirect(url_for("home"))
+
+
+@app.errorhandler(404)
+def not_found_error(exc):
+    if is_api_request():
+        return jsonify(error="Không tìm thấy tài nguyên yêu cầu."), 404
+    return render_template("404.html"), 404
+
+
+@app.errorhandler(413)
+def request_entity_too_large(exc):
+    if is_api_request():
+        return jsonify(error="Dung lượng tệp tải lên vượt quá giới hạn tối đa 2MB."), 413
+    flash("Dung lượng tệp tải lên vượt quá giới hạn cho phép (tối đa 2MB).", "danger")
+    return redirect(request.referrer or url_for("tutor_profile"))
 
 
 @app.errorhandler(MySQLError)
@@ -281,6 +304,22 @@ def logout():
     flash("Bạn đã đăng xuất khỏi hệ thống HueUni.", "info")
     return redirect(url_for("home"))
 
+@app.route("/change-password", methods=["GET", "POST"])
+@login_required
+def change_password():
+    if request.method == "POST":
+        user_id = session.get("user_id")
+        ok, msg = handle_change_password(
+            user_id=user_id,
+            old_password=request.form.get("old_password", ""),
+            new_password=request.form.get("new_password", ""),
+            confirm_password=request.form.get("confirm_password", ""),
+        )
+        flash(msg, "success" if ok else "danger")
+        if ok:
+            return redirect(url_for("change_password"))
+    return render_template("change_password.html")
+
 
 @app.route("/tutors")
 def tutors():
@@ -289,17 +328,65 @@ def tutors():
 
 @app.route("/tutors/<int:tutor_id>")
 def tutor_detail(tutor_id):
-    return render_template("index.html", **page_data(tutor_id=tutor_id))
-
+    detail_data = build_tutor_detail_data(tutor_id, request.args)
+    if detail_data is None:
+        abort(404)
+    return render_template("tutor_detail.html", **detail_data)
 
 @app.route("/classes")
+def classes_list():
+    subject_id = request.args.get("subject", "").strip()
+    area_id = request.args.get("area", "").strip()
+
+    classes = get_open_classes(subject_id, area_id)
+    subjects, areas = get_class_form_options()
+
+    return render_template(
+        "classes.html",
+        classes=classes,
+        subjects=subjects,
+        areas=areas,
+        filters={
+            "subject": subject_id,
+            "area": area_id,
+        },
+    )
+
+
 @app.route("/classes/<int:class_id>")
+def class_detail(class_id):
+    class_info = get_class_detail(class_id)
+
+    if class_info is None:
+        abort(404)
+
+    return render_template(
+        "class_detail.html",
+        class_info=class_info,
+    )
+
+
+@app.route("/classes/<int:class_id>/apply", methods=["POST"])
+@role_required("TUTOR")
+def apply_for_class(class_id):
+    user_id = session.get("user_id")
+
+    success, message = apply_for_class_service(user_id, class_id)
+
+    if success:
+        flash(message, "success")
+    else:
+        flash(message, "warning")
+
+    return redirect(url_for("class_detail", class_id=class_id))
+
+
 @app.route("/contact")
 @app.route("/about")
 @app.route("/terms")
-def public_pages(class_id=None):
+def public_pages():
     flash(f"Đang xem trang: {request.path} (Giao diện HueUni).", "info")
-    return render_template("index.html", **page_data(class_id=class_id))
+    return render_template("index.html", **page_data())
 
 
 @app.route("/parent/post-class")
@@ -310,12 +397,47 @@ def parent_pages():
     return render_template("index.html", **page_data())
 
 
-@app.route("/tutor/profile")
+@app.route("/tutor/profile", methods=["GET", "POST"])
+@role_required("TUTOR")
+def tutor_profile():
+    user_id = session.get("user_id")
+    status_code = 200
+
+    if request.method == "POST":
+        action = request.form.get("action", "").strip()
+        has_card_file = "student_card_image" in request.files
+
+        if action == "update_profile" and not has_card_file:
+            ok, msg = update_tutor_profile_info(user_id, request.form)
+            flash(msg, "success" if ok else "danger")
+            if ok:
+                return redirect(url_for("tutor_profile"))
+            status_code = 400
+        else:
+            ok, msg, _ = upload_student_card(user_id, request.files.get("student_card_image"))
+            flash(msg, "success" if ok else "danger")
+            if ok:
+                return redirect(url_for("tutor_profile"))
+            status_code = 400
+
+    profile = get_tutor_profile_by_user_id(user_id)
+    if not profile:
+        flash("Không tìm thấy hồ sơ gia sư cho tài khoản của bạn.", "danger")
+        return redirect(url_for("home"))
+
+    options = get_tutor_profile_form_options()
+    return (
+        render_template("tutor_profile.html", profile=profile, options=options),
+        status_code,
+    )
+
+
 @app.route("/tutor/applications")
 @role_required("TUTOR")
 def tutor_pages():
     flash(f"Khu vực Gia sư HueUni: {request.path}.", "info")
     return render_template("index.html", **page_data())
+
 
 
 @app.route("/admin")

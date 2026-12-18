@@ -26,3 +26,7 @@ tempCodeRunnerFile.py
 .idea/
 .DS_Store
 Thumbs.db
+
+# Uploaded student ID card images (keep directory placeholder only)
+static/uploads/cards/*
+!static/uploads/cards/.gitkeep

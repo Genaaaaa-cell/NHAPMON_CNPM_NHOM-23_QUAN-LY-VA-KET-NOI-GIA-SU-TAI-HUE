@@ -1,0 +1,416 @@
+{% extends "layout.html" %}
+
+{% block title %}HueUni — Trang Quản trị &amp; Duyệt thẻ Sinh viên{% endblock %}
+
+{% block extra_css %}
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/index.css') }}" />
+  <style>
+    .admin-card-thumb {
+      width: 112px;
+      height: 70px;
+      border-radius: 10px;
+      border: 1px solid #e2e8f0;
+      background-color: #f8fafc;
+      overflow: hidden;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      transition: transform 0.15s ease, box-shadow 0.15s ease, border-color 0.15s ease;
+    }
+    .admin-card-thumb:hover {
+      transform: translateY(-1px);
+      border-color: #2563eb;
+      box-shadow: 0 6px 14px -6px rgba(37, 99, 235, 0.35);
+    }
+    .admin-tab {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.5rem;
+      padding: 0.65rem 1rem;
+      border-radius: 10px;
+      font-size: 0.875rem;
+      font-weight: 600;
+      text-decoration: none;
+      border: 1px solid transparent;
+      transition: all 0.15s ease;
+      white-space: nowrap;
+    }
+    .admin-tab-active {
+      background-color: #1e40af;
+      color: #ffffff;
+      box-shadow: 0 2px 8px rgba(30, 64, 175, 0.25);
+    }
+    .admin-tab-idle {
+      background-color: #f1f5f9;
+      color: #334155;
+      border-color: #e2e8f0;
+    }
+    .admin-tab-idle:hover {
+      background-color: #e2e8f0;
+      color: #0f172a;
+    }
+    .admin-filter-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.4rem;
+      padding: 0.4rem 0.85rem;
+      border-radius: 9999px;
+      font-size: 0.8rem;
+      font-weight: 600;
+      text-decoration: none;
+      border: 1px solid #e2e8f0;
+      background-color: #ffffff;
+      color: #475569;
+      transition: all 0.15s ease;
+    }
+    .admin-filter-pill:hover {
+      border-color: #93c5fd;
+      color: #1e40af;
+      background-color: #eff6ff;
+    }
+    .admin-filter-pill.active {
+      background-color: #eff6ff;
+      border-color: #2563eb;
+      color: #1e40af;
+    }
+    .admin-modal-backdrop {
+      position: fixed;
+      inset: 0;
+      z-index: 60;
+      background-color: rgba(15, 23, 42, 0.78);
+      backdrop-filter: blur(4px);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 1rem;
+    }
+  </style>
+{% endblock %}
+
+{% block content %}
+  <div class="space-y-6">
+    <!-- 1. HERO QUẢN TRỊ -->
+    <section class="hue-hero">
+      <div class="hue-hero-glow w-72 h-72 bg-amber-300 -top-20 -left-12"></div>
+      <div class="hue-hero-glow w-72 h-72 bg-sky-400 -bottom-24 -right-12"></div>
+
+      <div class="relative z-10 flex flex-col md:flex-row md:items-center justify-between gap-4">
+        <div>
+          <span class="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-white/15 border border-white/20 text-xs font-semibold text-amber-100 mb-2">
+            🛡️ Khu vực Quản trị Hệ thống HueUni
+          </span>
+          <h1 class="text-2xl sm:text-3xl font-extrabold tracking-tight">
+            Trang Quản trị &amp; Xác thực Gia sư Sinh viên
+          </h1>
+          <p class="mt-1.5 text-sm text-blue-100 max-w-2xl">
+            Kiểm tra ảnh thẻ sinh viên Đại học Huế, đối chiếu mã sinh viên và duyệt hồ sơ để cấp huy hiệu xác thực trên toàn hệ thống.
+          </p>
+        </div>
+
+        <div class="flex flex-wrap items-center gap-2 shrink-0">
+          <a href="{{ url_for('tutor.tutors') }}" class="inline-flex items-center px-3.5 py-2 rounded-lg bg-white/15 hover:bg-white/25 text-white text-xs sm:text-sm font-semibold transition">
+            🔍 Xem danh sách /tutors
+          </a>
+        </div>
+      </div>
+    </section>
+
+    <!-- 2. THỐNG KÊ TỔNG QUAN (KPI) -->
+    <section class="grid grid-cols-2 lg:grid-cols-4 gap-4" aria-label="Thống kê kiểm duyệt gia sư">
+      <div class="kpi-card">
+        <div class="flex items-center justify-between">
+          <span class="text-xs font-semibold uppercase tracking-wider text-slate-500">Chờ duyệt</span>
+          <span class="badge badge-warning">PENDING</span>
+        </div>
+        <p class="text-2xl sm:text-3xl font-extrabold text-amber-600 mt-2">{{ stats.pending_tutors }}</p>
+        <p class="text-xs text-slate-500 mt-1">Hồ sơ cần Admin xác minh</p>
+      </div>
+
+      <div class="kpi-card">
+        <div class="flex items-center justify-between">
+          <span class="text-xs font-semibold uppercase tracking-wider text-slate-500">Đã xác thực</span>
+          <span class="badge badge-success">VERIFIED</span>
+        </div>
+        <p class="text-2xl sm:text-3xl font-extrabold text-emerald-600 mt-2">{{ stats.verified_tutors }}</p>
+        <p class="text-xs text-slate-500 mt-1">Hiển thị huy hiệu &amp; nhận lớp</p>
+      </div>
+
+      <div class="kpi-card">
+        <div class="flex items-center justify-between">
+          <span class="text-xs font-semibold uppercase tracking-wider text-slate-500">Bị từ chối</span>
+          <span class="badge badge-danger">REJECTED</span>
+        </div>
+        <p class="text-2xl sm:text-3xl font-extrabold text-rose-600 mt-2">{{ stats.rejected_tutors }}</p>
+        <p class="text-xs text-slate-500 mt-1">Cần gia sư tải lại thẻ SV</p>
+      </div>
+
+      <div class="kpi-card">
+        <div class="flex items-center justify-between">
+          <span class="text-xs font-semibold uppercase tracking-wider text-slate-500">Tổng gia sư</span>
+          <span class="badge badge-primary">HỒ SƠ</span>
+        </div>
+        <p class="text-2xl sm:text-3xl font-extrabold text-slate-900 mt-2">{{ stats.total_tutors }}</p>
+        <p class="text-xs text-slate-500 mt-1">{{ stats.open_classes }} lớp mở • {{ stats.new_feedbacks }} phản hồi mới</p>
+      </div>
+    </section>
+
+    <!-- 3. TAB QUẢN TRỊ & DUYỆT THẺ SINH VIÊN -->
+    <section class="card space-y-5">
+      <!-- Thanh tab chính -->
+      <div class="flex flex-wrap items-center justify-between gap-3 border-b border-slate-200 pb-4">
+        <div class="flex flex-wrap items-center gap-2" role="tablist" aria-label="Chức năng quản trị">
+          <a href="{{ url_for('admin.admin_dashboard', status=status_filter) }}" class="admin-tab admin-tab-active" role="tab" aria-selected="true">
+            🪪 Duyệt thẻ Sinh viên
+            <span class="inline-flex items-center justify-center px-2 py-0.5 text-xs rounded-full bg-white/20 text-white">
+              {{ stats.pending_tutors }}
+            </span>
+          </a>
+          <a href="{{ url_for('class.classes_list') }}" class="admin-tab admin-tab-idle">
+            📚 Lớp đang mở ({{ stats.open_classes }})
+          </a>
+        </div>
+
+        <!-- Bộ lọc trạng thái -->
+        <div class="flex flex-wrap items-center gap-2" aria-label="Lọc theo trạng thái xác thực">
+          <a
+            href="{{ url_for('admin.admin_dashboard', status='PENDING', q=search_q or None) }}"
+            class="admin-filter-pill {% if status_filter == 'PENDING' %}active{% endif %}"
+          >
+            ⏳ Chờ duyệt ({{ stats.pending_tutors }})
+          </a>
+          <a
+            href="{{ url_for('admin.admin_dashboard', status='ALL', q=search_q or None) }}"
+            class="admin-filter-pill {% if status_filter == 'ALL' %}active{% endif %}"
+          >
+            Tất cả ({{ stats.total_tutors }})
+          </a>
+          <a
+            href="{{ url_for('admin.admin_dashboard', status='VERIFIED', q=search_q or None) }}"
+            class="admin-filter-pill {% if status_filter == 'VERIFIED' %}active{% endif %}"
+          >
+            ✓ Đã duyệt ({{ stats.verified_tutors }})
+          </a>
+          <a
+            href="{{ url_for('admin.admin_dashboard', status='REJECTED', q=search_q or None) }}"
+            class="admin-filter-pill {% if status_filter == 'REJECTED' %}active{% endif %}"
+          >
+            ✕ Từ chối ({{ stats.rejected_tutors }})
+          </a>
+        </div>
+      </div>
+
+      <!-- Thanh tìm kiếm nhanh -->
+      <form method="GET" action="{{ url_for('admin.admin_dashboard') }}" class="flex flex-col sm:flex-row gap-2.5">
+        <input type="hidden" name="status" value="{{ status_filter }}" />
+        <input
+          type="text"
+          name="q"
+          value="{{ search_q }}"
+          placeholder="Tìm theo tên gia sư, mã sinh viên, trường ĐH hoặc username..."
+          class="hue-search-input flex-1"
+        />
+        <div class="flex gap-2">
+          <button type="submit" class="btn btn-primary px-5">🔍 Tìm kiếm</button>
+          {% if search_q %}
+            <a href="{{ url_for('admin.admin_dashboard', status=status_filter) }}" class="btn btn-outline">Đặt lại</a>
+          {% endif %}
+        </div>
+      </form>
+
+      <!-- Danh sách hồ sơ duyệt thẻ SV -->
+      {% if tutors %}
+        <div class="overflow-x-auto border border-slate-200 rounded-xl">
+          <table class="w-full text-left border-collapse min-w-[860px]">
+            <thead>
+              <tr class="bg-slate-50 border-b border-slate-200 text-xs font-bold uppercase tracking-wider text-slate-600">
+                <th class="px-4 py-3">Gia sư</th>
+                <th class="px-4 py-3">Trường ĐH &amp; Mã SV</th>
+                <th class="px-4 py-3 text-center">Ảnh thẻ SV</th>
+                <th class="px-4 py-3">Trạng thái</th>
+                <th class="px-4 py-3 text-right">Thao tác</th>
+              </tr>
+            </thead>
+            <tbody class="divide-y divide-slate-200 text-sm">
+              {% for tutor in tutors %}
+                {% set st = (tutor.verify_status or 'PENDING') | upper %}
+                {% set raw_path = (tutor.student_card_image or '') | replace('\\', '/') %}
+                {% if raw_path.startswith('static/') %}
+                  {% set card_url = url_for('static', filename=raw_path[7:]) %}
+                {% elif raw_path %}
+                  {% set card_url = url_for('static', filename=raw_path.lstrip('/')) %}
+                {% else %}
+                  {% set card_url = '' %}
+                {% endif %}
+
+                <tr class="hover:bg-slate-50/80 transition align-middle" data-tutor-row="{{ tutor.tutor_id }}">
+                  <!-- Gia sư -->
+                  <td class="px-4 py-3.5">
+                    <div class="flex items-center gap-3">
+                      <div class="w-10 h-10 rounded-xl bg-gradient-to-br from-blue-700 to-indigo-600 text-white font-bold flex items-center justify-center shrink-0">
+                        {{ (tutor.full_name or 'GS')[:1] | upper }}
+                      </div>
+                      <div>
+                        <a href="{{ url_for('tutor.tutor_detail', tutor_id=tutor.tutor_id) }}" class="font-bold text-slate-900 hover:text-blue-700 hover:underline">
+                          {{ tutor.full_name }}
+                        </a>
+                        <div class="text-xs text-slate-500">@{{ tutor.username }} • {{ tutor.phone }}</div>
+                        <div class="flex flex-wrap gap-1 mt-1">
+                          {% if tutor.subject_name %}
+                            <span class="badge badge-primary text-[11px]">{{ tutor.subject_name }}</span>
+                          {% endif %}
+                          {% if tutor.area_name %}
+                            <span class="badge badge-secondary text-[11px]">{{ tutor.area_name }}</span>
+                          {% endif %}
+                        </div>
+                      </div>
+                    </div>
+                  </td>
+
+                  <!-- Trường ĐH & Mã SV -->
+                  <td class="px-4 py-3.5">
+                    <div class="font-semibold text-slate-900">
+                      {{ tutor.university_name or 'Chưa cập nhật trường' }}
+                    </div>
+                    <div class="mt-1 inline-flex items-center gap-1.5 text-xs">
+                      <span class="text-slate-500">Mã SV:</span>
+                      <code class="px-2 py-0.5 rounded bg-slate-100 border border-slate-200 font-bold text-slate-800">
+                        {{ tutor.student_card_id }}
+                      </code>
+                    </div>
+                  </td>
+
+                  <!-- Ảnh thẻ SV bấm xem to được -->
+                  <td class="px-4 py-3.5 text-center">
+                    {% if card_url %}
+                      <button
+                        type="button"
+                        class="admin-card-thumb"
+                        data-card-preview-btn
+                        data-img-src="{{ card_url }}"
+                        data-tutor-name="{{ tutor.full_name }}"
+                        data-student-id="{{ tutor.student_card_id }}"
+                        data-university="{{ tutor.university_name or 'Đại học Huế' }}"
+                        title="Bấm để xem phóng to ảnh thẻ sinh viên"
+                      >
+                        <img
+                          src="{{ card_url }}"
+                          alt="Thẻ sinh viên của {{ tutor.full_name }}"
+                          class="w-full h-full object-cover"
+                          loading="lazy"
+                          data-thumb-img
+                        />
+                        <span class="hidden text-[11px] font-semibold text-slate-500 px-2 text-center" data-thumb-fallback>
+                          Không tìm thấy ảnh
+                        </span>
+                      </button>
+                      <div class="text-[11px] text-blue-700 font-medium mt-1">Bấm xem to</div>
+                    {% else %}
+                      <span class="inline-flex items-center justify-center px-2.5 py-1.5 rounded-lg border border-dashed border-slate-300 bg-slate-50 text-xs text-slate-500">
+                        Chưa tải ảnh
+                      </span>
+                    {% endif %}
+                  </td>
+
+                  <!-- Trạng thái -->
+                  <td class="px-4 py-3.5">
+                    {% if st == 'VERIFIED' %}
+                      <span class="badge badge-success">✓ VERIFIED</span>
+                      <div class="text-[11px] text-emerald-700 mt-1">is_verified = 1</div>
+                    {% elif st == 'REJECTED' %}
+                      <span class="badge badge-danger">✕ REJECTED</span>
+                      <div class="text-[11px] text-rose-700 mt-1">is_verified = 0</div>
+                    {% else %}
+                      <span class="badge badge-warning">⏳ PENDING</span>
+                      <div class="text-[11px] text-amber-700 mt-1">Chờ duyệt</div>
+                    {% endif %}
+                  </td>
+
+                  <!-- 2 nút Duyệt (VERIFIED) & Từ chối (REJECTED) -->
+                  <td class="px-4 py-3.5 text-right">
+                    <div class="inline-flex flex-wrap items-center justify-end gap-2">
+                      <form method="POST" action="{{ url_for('admin.verify_tutor', tutor_id=tutor.tutor_id) }}" class="m-0">
+                        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}" />
+                        <input type="hidden" name="decision" value="VERIFIED" />
+                        <input type="hidden" name="return_status" value="{{ status_filter }}" />
+                        <input type="hidden" name="return_q" value="{{ search_q }}" />
+                        <button
+                          type="submit"
+                          class="px-3 py-1.5 rounded-lg text-xs font-semibold transition border {% if st == 'VERIFIED' %}bg-emerald-50 text-emerald-700 border-emerald-200 cursor-default{% else %}bg-emerald-600 hover:bg-emerald-700 text-white border-emerald-600 shadow-sm{% endif %}"
+                          {% if st == 'VERIFIED' %}disabled{% endif %}
+                        >
+                          ✓ Duyệt
+                        </button>
+                      </form>
+
+                      <form method="POST" action="{{ url_for('admin.verify_tutor', tutor_id=tutor.tutor_id) }}" class="m-0">
+                        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}" />
+                        <input type="hidden" name="decision" value="REJECTED" />
+                        <input type="hidden" name="return_status" value="{{ status_filter }}" />
+                        <input type="hidden" name="return_q" value="{{ search_q }}" />
+                        <button
+                          type="submit"
+                          class="px-3 py-1.5 rounded-lg text-xs font-semibold transition border {% if st == 'REJECTED' %}bg-rose-50 text-rose-700 border-rose-200 cursor-default{% else %}bg-white hover:bg-rose-50 text-rose-700 border-rose-300{% endif %}"
+                          {% if st == 'REJECTED' %}disabled{% endif %}
+                        >
+                          ✕ Từ chối
+                        </button>
+                      </form>
+                    </div>
+                  </td>
+                </tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+      {% else %}
+        <div class="rounded-xl border border-dashed border-slate-200 bg-slate-50 p-10 text-center">
+          <div class="text-3xl mb-2" aria-hidden="true">🎉</div>
+          <p class="text-base font-bold text-slate-800">Không có hồ sơ gia sư nào trong bộ lọc hiện tại</p>
+          <p class="text-sm text-slate-500 mt-1">
+            {% if status_filter == 'PENDING' %}
+              Tất cả hồ sơ thẻ sinh viên chờ duyệt đã được xử lý.
+            {% else %}
+              Thử đổi bộ lọc trạng thái hoặc xóa từ khóa tìm kiếm.
+            {% endif %}
+          </p>
+          <a href="{{ url_for('admin.admin_dashboard', status='ALL') }}" class="btn btn-outline mt-4">
+            Xem tất cả hồ sơ
+          </a>
+        </div>
+      {% endif %}
+    </section>
+  </div>
+
+  <!-- MODAL XEM PHÓNG TO ẢNH THẺ SINH VIÊN -->
+  <div id="card-lightbox-modal" class="admin-modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="lightbox-title">
+    <div class="bg-white rounded-2xl shadow-2xl max-w-3xl w-full overflow-hidden">
+      <div class="flex items-start justify-between gap-4 px-5 py-4 border-b border-slate-200">
+        <div>
+          <h3 id="lightbox-title" class="text-base font-bold text-slate-900">Ảnh thẻ sinh viên</h3>
+          <p id="lightbox-meta" class="text-xs text-slate-500 mt-0.5"></p>
+        </div>
+        <button
+          type="button"
+          id="card-lightbox-close"
+          class="w-8 h-8 rounded-lg border border-slate-200 hover:bg-slate-100 text-slate-600 font-bold flex items-center justify-center"
+          aria-label="Đóng xem ảnh"
+        >
+          &times;
+        </button>
+      </div>
+      <div class="bg-slate-100 p-4 flex items-center justify-center min-h-[260px] max-h-[75vh] overflow-auto">
+        <img id="card-lightbox-img" src="" alt="Ảnh thẻ sinh viên phóng to" class="max-w-full max-h-[68vh] rounded-lg shadow bg-white object-contain" />
+        <div id="card-lightbox-error" class="hidden text-center text-sm text-slate-600 p-8">
+          <div class="text-3xl mb-2">🪪</div>
+          <p class="font-semibold">Không thể tải tệp ảnh thẻ sinh viên từ máy chủ.</p>
+          <p class="text-xs text-slate-500 mt-1">Có thể hồ sơ này là dữ liệu mẫu hoặc tệp ảnh chưa tồn tại trong thư mục <code>static/uploads/cards/</code>.</p>
+        </div>
+      </div>
+    </div>
+  </div>
+{% endblock %}
+
+{% block extra_js %}
+  <script src="{{ url_for('static', filename='js/admin-dashboard.js') }}"></script>
+{% endblock %}

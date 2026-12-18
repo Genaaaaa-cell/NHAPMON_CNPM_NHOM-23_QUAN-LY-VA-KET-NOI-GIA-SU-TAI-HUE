@@ -1,8 +1,12 @@
+import re
 from typing import Tuple
-from werkzeug.security import check_password_hash, generate_password_hash
 from services.auth_service import AuthService
 
 auth_service = AuthService()
+
+
+def _has_letters_and_digits(password: str) -> bool:
+    return bool(re.search(r"[A-Za-z]", password) and re.search(r"\d", password))
 
 
 def handle_change_password(
@@ -24,13 +28,14 @@ def handle_change_password(
     if len(new_pw) < 6:
         return False, "Mật khẩu mới phải có ít nhất 6 ký tự."
 
+    if not _has_letters_and_digits(new_pw):
+        return False, "Mật khẩu mới phải gồm cả chữ và số."
+
     if old_pw == new_pw:
         return False, "Mật khẩu mới không được trùng với mật khẩu cũ."
 
-    # Gọi lại AuthService.change_password() đã có sẵn (dùng werkzeug.security)
     result = auth_service.change_password(user_id, old_pw, new_pw)
 
-    # Chuẩn hóa kết quả trả về (tùy change_password trả bool hay tuple (ok, msg))
     if isinstance(result, tuple):
         return result[0], result[1]
     if result:

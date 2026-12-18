@@ -405,6 +405,7 @@
                 {% elif is_admin %}
                   <a href="/admin" class="dropdown-item" role="menuitem">🛡️ Trang Quản trị</a>
                 {% endif %}
+                <a href="/change-password" class="dropdown-item" role="menuitem">🔑 Đổi mật khẩu</a>
                 <div class="dropdown-divider"></div>
                 <form method="POST" action="/logout" style="margin:0;">
                   <input type="hidden" name="csrf_token" value="{{ csrf_token() if csrf_token is defined else '' }}" />

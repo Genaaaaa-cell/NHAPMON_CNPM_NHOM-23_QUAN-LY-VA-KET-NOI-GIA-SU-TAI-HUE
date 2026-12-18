@@ -34,7 +34,7 @@
             Bộ lọc tìm kiếm
         </h2>
 
-        <form method="GET" action="{{ url_for('classes_list') }}"
+        <form method="GET" action="{{ url_for('class.classes_list') }}"
               class="grid grid-cols-1 md:grid-cols-3 gap-4">
 
             <div>
@@ -75,7 +75,7 @@
                     Lọc lớp học
                 </button>
 
-                <a href="{{ url_for('classes_list') }}"
+                <a href="{{ url_for('class.classes_list') }}"
                    class="rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 font-semibold p-3">
                     Xóa lọc
                 </a>
@@ -127,7 +127,7 @@
                     </p>
                 </div>
 
-                <a href="{{ url_for('class_detail', class_id=item.id) }}"
+                <a href="{{ url_for('class.class_detail', class_id=item.id) }}"
                    class="mt-4 block text-center rounded-xl bg-blue-700 hover:bg-blue-800 text-white font-semibold p-3">
                     Xem chi tiết
                 </a>

@@ -232,7 +232,7 @@ def login_required(view_func):
             if _wants_json_response():
                 return jsonify({"error": "Vui lòng đăng nhập để tiếp tục."}), 401
             flash("Vui lòng đăng nhập để truy cập trang này.", "warning")
-            return redirect(url_for("login", next=request.full_path))
+            return redirect(url_for("auth.login", next=request.full_path))
         return view_func(*args, **kwargs)
 
     return decorated

@@ -1,0 +1,191 @@
+{% extends "layout.html" %}
+
+{% block title %}HueUni — Liên hệ & Gửi phản hồi{% endblock %}
+
+{% block extra_css %}
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/index.css') }}" />
+{% endblock %}
+
+{% block content %}
+  <div class="space-y-6">
+    <!-- HERO -->
+    <section class="hue-hero">
+      <div class="hue-hero-glow w-64 h-64 bg-sky-400 -top-16 -left-12"></div>
+      <div class="hue-hero-glow w-64 h-64 bg-indigo-400 -bottom-20 -right-12"></div>
+      <div class="relative z-10 max-w-2xl">
+        <span class="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-white/15 border border-white/20 text-xs font-semibold text-sky-100 mb-2">
+          📬 Trung tâm Hỗ trợ & Góp ý HueUni
+        </span>
+        <h1 class="text-2xl sm:text-3xl font-extrabold tracking-tight">
+          Liên hệ & Gửi phản hồi
+        </h1>
+        <p class="mt-1.5 text-sm text-blue-100">
+          Gửi câu hỏi, báo lỗi hoặc góp ý để đội ngũ Quản trị HueUni tiếp nhận và xử lý trực tiếp trên hệ thống.
+        </p>
+      </div>
+    </section>
+
+    <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
+      <!-- FORM GỬI PHẢN HỒI -->
+      <section class="lg:col-span-7 card">
+        <h2 class="text-lg font-bold text-slate-900 mb-1">Biểu mẫu gửi phản hồi</h2>
+        <p class="text-xs text-slate-500 mb-5">Các trường có dấu (*) là bắt buộc.</p>
+
+        <div id="contact-alert" class="hidden mb-4" role="alert"></div>
+
+        <form id="contact-form" class="space-y-4" novalidate>
+          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}" />
+
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <div>
+              <label for="sender_name" class="block text-sm font-semibold text-slate-700 mb-1">
+                Họ và tên <span class="text-rose-600">*</span>
+              </label>
+              <input
+                type="text"
+                id="sender_name"
+                name="sender_name"
+                maxlength="100"
+                required
+                value="{{ session.get('full_name') or '' }}"
+                placeholder="Nguyễn Văn A"
+                class="hue-search-input"
+              />
+            </div>
+
+            <div>
+              <label for="sender_email" class="block text-sm font-semibold text-slate-700 mb-1">
+                Email liên hệ <span class="text-rose-600">*</span>
+              </label>
+              <input
+                type="email"
+                id="sender_email"
+                name="sender_email"
+                maxlength="120"
+                required
+                placeholder="example@hueuni.edu.vn"
+                class="hue-search-input"
+              />
+            </div>
+          </div>
+
+          <div>
+            <label for="subject" class="block text-sm font-semibold text-slate-700 mb-1">
+              Chủ đề phản hồi
+            </label>
+            <select id="subject" name="subject" class="hue-search-select">
+              <option value="Góp ý cải thiện hệ thống">Góp ý cải thiện hệ thống</option>
+              <option value="Hỗ trợ tìm / ghép gia sư">Hỗ trợ tìm / ghép gia sư</option>
+              <option value="Xác thực thẻ sinh viên">Xác thực thẻ sinh viên</option>
+              <option value="Báo lỗi kỹ thuật">Báo lỗi kỹ thuật</option>
+              <option value="Khác">Khác</option>
+            </select>
+          </div>
+
+          <div>
+            <label for="message" class="block text-sm font-semibold text-slate-700 mb-1">
+              Nội dung chi tiết <span class="text-rose-600">*</span>
+            </label>
+            <textarea
+              id="message"
+              name="message"
+              rows="5"
+              required
+              placeholder="Mô tả rõ vấn đề hoặc góp ý của bạn..."
+              class="hue-search-input resize-y"
+            ></textarea>
+          </div>
+
+          <div class="flex flex-wrap items-center justify-between gap-3 pt-1">
+            <button type="submit" id="contact-submit-btn" class="btn btn-primary px-6 py-2.5">
+              📤 Gửi phản hồi
+            </button>
+            <span class="text-xs text-slate-500">Phản hồi sẽ được lưu vào hệ thống quản trị HueUni.</span>
+          </div>
+        </form>
+      </section>
+
+      <!-- THÔNG TIN LIÊN HỆ -->
+      <aside class="lg:col-span-5 space-y-4">
+        <div class="card space-y-3">
+          <h2 class="text-lg font-bold text-slate-900">Thông tin hỗ trợ tại Huế</h2>
+          <ul class="space-y-2.5 text-sm text-slate-600">
+            <li>📍 <strong>Địa bàn:</strong> Thành phố Huế, Thừa Thiên Huế</li>
+            <li>📧 <strong>Email:</strong> <a href="mailto:hotro@hueuni-tutor.vn" class="text-blue-700 hover:underline">hotro@hueuni-tutor.vn</a></li>
+            <li>📞 <strong>Hotline:</strong> 0234 3888 999 (8:00 – 21:00)</li>
+            <li>🏫 <strong>Đơn vị:</strong> Cộng đồng Sinh viên Đại học Huế (Nhóm 23)</li>
+          </ul>
+        </div>
+        <div class="card bg-blue-50/70 border border-blue-200 space-y-1.5">
+          <h3 class="text-sm font-bold text-blue-900">⏱️ Thời gian xử lý</h3>
+          <p class="text-xs text-blue-800 leading-relaxed">
+            Mọi phản hồi gửi qua biểu mẫu sẽ được Quản trị viên xem trực tiếp tại trang Quản trị (<code>/admin</code>) và cập nhật trạng thái từ <strong>NEW</strong> sang <strong>READ</strong> hoặc <strong>RESOLVED</strong>.
+          </p>
+        </div>
+      </aside>
+    </div>
+  </div>
+{% endblock %}
+
+{% block extra_js %}
+  <script>
+    (function () {
+      const form = document.getElementById("contact-form");
+      const alertBox = document.getElementById("contact-alert");
+      const submitBtn = document.getElementById("contact-submit-btn");
+      if (!form || !alertBox || !submitBtn) return;
+
+      const showAlert = (type, msg) => {
+        const cls = type === "success" ? "alert alert-success" : "alert alert-danger";
+        const icon = type === "success" ? "✅" : "⚠️";
+        alertBox.className = `${cls} mb-4`;
+        alertBox.innerHTML = `<div class="alert-body"><span>${icon}</span><span></span></div>`;
+        alertBox.querySelector("span:last-child").textContent = msg;
+      };
+
+      form.addEventListener("submit", async (e) => {
+        e.preventDefault();
+        const sender_name = form.sender_name.value.trim();
+        const sender_email = form.sender_email.value.trim();
+        const subject = form.subject.value.trim();
+        const message = form.message.value.trim();
+        const csrfToken = form.csrf_token ? form.csrf_token.value : "";
+
+        if (!sender_name || !sender_email || !message) {
+          showAlert("error", "Vui lòng nhập đầy đủ họ tên, email và nội dung phản hồi.");
+          return;
+        }
+        if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(sender_email)) {
+          showAlert("error", "Địa chỉ email không hợp lệ.");
+          return;
+        }
+
+        submitBtn.disabled = true;
+        submitBtn.textContent = "Đang gửi...";
+
+        try {
+          const resp = await fetch("/api/contact", {
+            method: "POST",
+            headers: {
+              "Content-Type": "application/json",
+              "X-CSRF-Token": csrfToken,
+            },
+            body: JSON.stringify({ sender_name, sender_email, subject, message }),
+          });
+          const data = await resp.json().catch(() => ({}));
+          if (!resp.ok) {
+            showAlert("error", data.error || "Không thể gửi phản hồi, vui lòng thử lại.");
+            return;
+          }
+          showAlert("success", data.message || "Phản hồi đã được ghi nhận.");
+          form.message.value = "";
+        } catch (err) {
+          showAlert("error", "Lỗi kết nối máy chủ, vui lòng thử lại sau.");
+        } finally {
+          submitBtn.disabled = false;
+          submitBtn.textContent = "📤 Gửi phản hồi";
+        }
+      });
+    })();
+  </script>
+{% endblock %}

@@ -181,3 +181,59 @@ def get_student_electronic_notebook(
     with db_cursor() as cur:
         cur.execute(sql + " ORDER BY l.lesson_date DESC, l.id DESC", tuple(params))
         return cur.fetchall()
+
+def get_tutor_electronic_notebook(
+    tutor_user_id: int,
+    class_id: int,
+) -> List[Dict]:
+    """Lấy sổ liên lạc của lớp thuộc gia sư đang đăng nhập."""
+    with db_cursor() as cur:
+        cur.execute(
+            """
+            SELECT
+                l.id AS lesson_id,
+                l.class_id,
+                s.name AS subject,
+                c.grade,
+                pu.full_name AS parent_name,
+                tu.full_name AS tutor_name,
+                l.lesson_date,
+                l.time_slot,
+                l.topic,
+                l.progress_note,
+                l.status,
+                r.rating,
+                r.comment AS feedback
+            FROM lessons l
+            INNER JOIN classes c ON c.id = l.class_id
+            INNER JOIN subjects s ON s.id = c.subject_id
+            INNER JOIN users pu ON pu.id = c.parent_id
+            INNER JOIN tutor_profiles tp ON tp.id = c.tutor_id
+            INNER JOIN users tu ON tu.id = tp.user_id
+            LEFT JOIN reviews r ON r.lesson_id = l.id
+            WHERE c.id = %s
+              AND tp.user_id = %s
+            ORDER BY l.lesson_date DESC, l.id DESC
+            """,
+            (class_id, tutor_user_id),
+        )
+        return cur.fetchall()
+
+def is_tutor_assigned_to_class(
+    tutor_user_id: int,
+    class_id: int,
+) -> bool:
+    """Kiểm tra lớp có thực sự được phân công cho gia sư hay không."""
+    with db_cursor() as cur:
+        cur.execute(
+            """
+            SELECT 1
+            FROM classes c
+            INNER JOIN tutor_profiles tp ON tp.id = c.tutor_id
+            WHERE c.id = %s
+              AND tp.user_id = %s
+            LIMIT 1
+            """,
+            (class_id, tutor_user_id),
+        )
+        return cur.fetchone() is not None

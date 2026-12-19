@@ -1,0 +1,81 @@
+
+{% extends "layout.html" %}
+
+{% block title %}Sổ liên lạc điện tử - HueUni{% endblock %}
+
+{% block content %}
+<div class="max-w-6xl mx-auto space-y-6">
+
+    <div class="flex flex-wrap justify-between items-center gap-3">
+        <div>
+            <h1 class="text-2xl font-bold text-slate-800">
+                Sổ liên lạc điện tử
+            </h1>
+            <p class="text-slate-500 mt-1">
+                Theo dõi lịch dạy và tiến độ học tập của lớp.
+            </p>
+        </div>
+
+        <a href="{{ url_for('tutor.tutor_applications') }}"
+           class="px-4 py-2 rounded-lg border border-slate-300 hover:bg-slate-100">
+            Quay lại
+        </a>
+    </div>
+
+    {% if lessons %}
+    <div class="bg-white rounded-xl shadow-sm border border-slate-200 overflow-x-auto">
+        <table class="w-full text-sm text-left">
+            <thead class="bg-slate-100 text-slate-700">
+                <tr>
+                    <th class="p-3">Ngày học</th>
+                    <th class="p-3">Ca học</th>
+                    <th class="p-3">Môn học</th>
+                    <th class="p-3">Nội dung</th>
+                    <th class="p-3">Tiến độ / Ghi chú</th>
+                    <th class="p-3">Trạng thái</th>
+                    <th class="p-3">Đánh giá</th>
+                </tr>
+            </thead>
+
+            <tbody class="divide-y divide-slate-200">
+                {% for lesson in lessons %}
+                <tr>
+                    <td class="p-3 whitespace-nowrap">
+                        {{ lesson.lesson_date or 'Chưa có' }}
+                    </td>
+                    <td class="p-3">{{ lesson.time_slot or 'Chưa có' }}</td>
+                    <td class="p-3">{{ lesson.subject or 'Chưa có' }}</td>
+                    <td class="p-3">{{ lesson.topic or 'Chưa cập nhật' }}</td>
+                    <td class="p-3">{{ lesson.progress_note or 'Chưa có ghi chú' }}</td>
+                    <td class="p-3">
+                        {% if lesson.status == 'COMPLETED' %}
+                            <span class="text-green-700 font-medium">Hoàn thành</span>
+                        {% elif lesson.status == 'SCHEDULED' %}
+                            <span class="text-yellow-700 font-medium">Đã lên lịch</span>
+                        {% else %}
+                            <span class="text-red-700 font-medium">Đã hủy</span>
+                        {% endif %}
+                    </td>
+                    <td class="p-3">
+                        {% if lesson.rating %}
+                            {{ lesson.rating }}/5 sao
+                            <p class="text-slate-500">{{ lesson.feedback or '' }}</p>
+                        {% else %}
+                            Chưa đánh giá
+                        {% endif %}
+                    </td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+    {% else %}
+    <div class="bg-white rounded-xl border border-slate-200 p-8 text-center">
+        <p class="text-slate-500">
+            Lớp học chưa có buổi học nào được ghi nhận.
+        </p>
+    </div>
+    {% endif %}
+
+</div>
+{% endblock %}

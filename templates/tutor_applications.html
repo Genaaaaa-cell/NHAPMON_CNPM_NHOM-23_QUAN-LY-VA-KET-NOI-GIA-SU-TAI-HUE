@@ -1,0 +1,137 @@
+
+{% extends "layout.html" %}
+
+{% block title %}Lớp đã ứng tuyển - HueUni{% endblock %}
+
+{% block content %}
+<div class="max-w-6xl mx-auto space-y-8">
+
+    <div>
+        <h1 class="text-2xl font-bold text-slate-800">Quản lý lớp dạy</h1>
+        <p class="text-slate-500 mt-1">
+            Theo dõi các lớp đã ứng tuyển và lớp đang phụ trách.
+        </p>
+    </div>
+
+    <!-- 1. LỚP ĐÃ ỨNG TUYỂN -->
+    <section class="bg-white rounded-xl shadow-sm border border-slate-200 p-6">
+        <h2 class="text-xl font-semibold text-slate-800 mb-5">
+            Lớp đã ứng tuyển
+        </h2>
+
+        {% if applications %}
+            <div class="space-y-4">
+                {% for item in applications %}
+                <div class="border border-slate-200 rounded-lg p-4">
+                    <div class="flex flex-wrap justify-between gap-3">
+                        <div>
+                            <h3 class="font-semibold text-lg text-slate-800">
+                                {{ item.subject_name }} - Lớp {{ item.grade }}
+                            </h3>
+
+                            <p class="text-sm text-slate-500 mt-1">
+                                Khu vực: {{ item.area_name or 'Chưa cập nhật' }}
+                            </p>
+                            <p class="text-sm text-slate-500">
+                                Địa chỉ: {{ item.address or 'Chưa cập nhật' }}
+                            </p>
+                            <p class="text-sm text-slate-500">
+                                Lịch học: {{ item.schedule_text or 'Chưa cập nhật' }}
+                            </p>
+                            <p class="text-sm text-slate-500">
+                                Phụ huynh: {{ item.parent_name or 'Chưa cập nhật' }}
+                            </p>
+                        </div>
+
+                        <div>
+                            {% if item.status == 'PENDING' %}
+                                <span class="px-3 py-1 rounded-full text-sm bg-yellow-100 text-yellow-800">
+                                    Đang chờ duyệt
+                                </span>
+                            {% elif item.status == 'ACCEPTED' %}
+                                <span class="px-3 py-1 rounded-full text-sm bg-green-100 text-green-800">
+                                    Đã được chấp nhận
+                                </span>
+                            {% elif item.status == 'REJECTED' %}
+                                <span class="px-3 py-1 rounded-full text-sm bg-red-100 text-red-800">
+                                    Đã bị từ chối
+                                </span>
+                            {% elif item.status == 'WITHDRAWN' %}
+                                <span class="px-3 py-1 rounded-full text-sm bg-slate-100 text-slate-600">
+                                    Đã rút đơn
+                                </span>
+                            {% endif %}
+                        </div>
+                    </div>
+
+                    {% if item.status == 'PENDING' %}
+                    <form method="POST"
+                          action="{{ url_for('tutor.tutor_applications') }}"
+                          class="mt-4"
+                          onsubmit="return confirm('Bạn có chắc chắn muốn hủy ứng tuyển lớp này?');">
+
+                        <input type="hidden" name="csrf_token"
+                               value="{{ csrf_token() }}">
+
+                        <input type="hidden" name="application_id"
+                               value="{{ item.application_id }}">
+
+                        <button type="submit"
+                                class="px-4 py-2 rounded-lg bg-red-600 text-white hover:bg-red-700">
+                            Hủy ứng tuyển
+                        </button>
+                    </form>
+                    {% endif %}
+                </div>
+                {% endfor %}
+            </div>
+        {% else %}
+            <p class="text-slate-500 text-center py-8">
+                Bạn chưa ứng tuyển lớp học nào.
+            </p>
+        {% endif %}
+    </section>
+
+    <!-- 2. LỚP ĐANG PHỤ TRÁCH -->
+    <section class="bg-white rounded-xl shadow-sm border border-slate-200 p-6">
+        <h2 class="text-xl font-semibold text-slate-800 mb-5">
+            Lớp đang phụ trách
+        </h2>
+
+        {% if assigned_classes %}
+            <div class="space-y-4">
+                {% for item in assigned_classes %}
+                <div class="border border-slate-200 rounded-lg p-4">
+                    <h3 class="font-semibold text-lg text-slate-800">
+                        {{ item.subject_name }} - Lớp {{ item.grade }}
+                    </h3>
+
+                    <p class="text-sm text-slate-500 mt-1">
+                        Khu vực: {{ item.area_name or 'Chưa cập nhật' }}
+                    </p>
+                    <p class="text-sm text-slate-500">
+                        Địa chỉ: {{ item.address or 'Chưa cập nhật' }}
+                    </p>
+                    <p class="text-sm text-slate-500">
+                        Phụ huynh: {{ item.parent_name or 'Chưa cập nhật' }}
+                    </p>
+                    <p class="text-sm text-slate-500">
+                        Tiến độ: {{ item.completed_sessions or 0 }}/{{ item.total_sessions or 0 }} buổi
+                    </p>
+
+                    <a href="{{ url_for('tutor.tutor_notebook', class_id=item.class_id) }}"
+                       class="inline-block mt-4 px-4 py-2 rounded-lg bg-blue-600 text-white hover:bg-blue-700">
+                        Mở sổ liên lạc điện tử
+                    </a>
+                </div>
+                {% endfor %}
+            </div>
+        {% else %}
+            <p class="text-slate-500 text-center py-8">
+                Hiện tại bạn chưa được phân công lớp học nào.
+            </p>
+        {% endif %}
+    </section>
+
+</div>
+{% endblock %}

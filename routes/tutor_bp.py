@@ -1,7 +1,15 @@
 from flask import Blueprint, abort, flash, redirect, render_template, request, session, url_for
 
 from services.api_access import role_required
-from services.catalog import page_data
+from services.buoihoc import (
+    get_tutor_electronic_notebook,
+    is_tutor_assigned_to_class,
+)
+from services.class_application_service import (
+    get_tutor_applications,
+    withdraw_tutor_application,
+    get_tutor_assigned_classes,
+)
 from services.matching_service import build_tutors_page_data
 from services.tutor_profile_service import (
     build_tutor_detail_data,
@@ -65,8 +73,45 @@ def tutor_profile():
     ), status_code
 
 
-@tutor_bp.route("/tutor/applications")
+@tutor_bp.route("/tutor/applications", methods=["GET", "POST"])
 @role_required("TUTOR")
-def tutor_pages():
-    flash(f"Khu vực Gia sư HueUni: {request.path}.", "info")
-    return render_template("index.html", **page_data())
+def tutor_applications():
+    user_id = session.get("user_id")
+
+    if request.method == "POST":
+        try:
+            application_id = int(request.form.get("application_id", ""))
+        except (TypeError, ValueError):
+            flash("Mã đơn ứng tuyển không hợp lệ.", "danger")
+            return redirect(url_for("tutor.tutor_applications"))
+
+        ok, msg = withdraw_tutor_application(user_id, application_id)
+        flash(msg, "success" if ok else "danger")
+        return redirect(url_for("tutor.tutor_applications"))
+
+    applications = get_tutor_applications(user_id)
+    assigned_classes = get_tutor_assigned_classes(user_id)
+
+    return render_template(
+        "tutor_applications.html",
+        applications=applications,
+        assigned_classes=assigned_classes,
+    )
+
+
+@tutor_bp.route("/tutor/classes/<int:class_id>/notebook")
+@role_required("TUTOR")
+def tutor_notebook(class_id):
+    user_id = session.get("user_id")
+
+    if not is_tutor_assigned_to_class(user_id, class_id):
+        flash("Bạn không có quyền xem sổ liên lạc của lớp này.", "danger")
+        return redirect(url_for("tutor.tutor_applications"))
+
+    lessons = get_tutor_electronic_notebook(user_id, class_id)
+
+    return render_template(
+        "tutor_notebook.html",
+        lessons=lessons,
+        class_id=class_id,
+    )

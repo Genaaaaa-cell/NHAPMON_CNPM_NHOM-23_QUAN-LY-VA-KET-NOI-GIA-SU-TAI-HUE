@@ -160,19 +160,33 @@
       <!-- Thanh tab chính -->
       <div class="flex flex-wrap items-center justify-between gap-3 border-b border-slate-200 pb-4">
         <div class="flex flex-wrap items-center gap-2" role="tablist" aria-label="Chức năng quản trị">
-          <a href="{{ url_for('admin.admin_dashboard', status=status_filter) }}" class="admin-tab admin-tab-active" role="tab" aria-selected="true">
+          <a href="{{ url_for('admin.admin_dashboard', status=status_filter) }}" id="tab-btn-tutors" class="admin-tab admin-tab-active" role="tab" aria-selected="true">
             🪪 Duyệt thẻ Sinh viên
             <span class="inline-flex items-center justify-center px-2 py-0.5 text-xs rounded-full bg-white/20 text-white">
               {{ stats.pending_tutors }}
             </span>
           </a>
+          <button
+            type="button"
+            id="tab-btn-feedbacks"
+            class="admin-tab admin-tab-idle"
+            role="tab"
+            aria-selected="false"
+            aria-controls="panel-feedbacks"
+            data-csrf-token="{{ csrf_token() }}"
+          >
+            📬 Phản hồi người dùng
+            <span id="feedback-badge-count" class="inline-flex items-center justify-center px-2 py-0.5 text-xs rounded-full bg-amber-100 text-amber-800">
+              {{ stats.new_feedbacks }}
+            </span>
+          </button>
           <a href="{{ url_for('class.classes_list') }}" class="admin-tab admin-tab-idle">
             📚 Lớp đang mở ({{ stats.open_classes }})
           </a>
         </div>
 
         <!-- Bộ lọc trạng thái -->
-        <div class="flex flex-wrap items-center gap-2" aria-label="Lọc theo trạng thái xác thực">
+        <div class="flex flex-wrap items-center gap-2" id="tutor-filter-pills" aria-label="Lọc theo trạng thái xác thực">
           <a
             href="{{ url_for('admin.admin_dashboard', status='PENDING', q=search_q or None) }}"
             class="admin-filter-pill {% if status_filter == 'PENDING' %}active{% endif %}"
@@ -201,7 +215,7 @@
       </div>
 
       <!-- Thanh tìm kiếm nhanh -->
-      <form method="GET" action="{{ url_for('admin.admin_dashboard') }}" class="flex flex-col sm:flex-row gap-2.5">
+      <div id="panel-tutors" class="space-y-5"><form method="GET" action="{{ url_for('admin.admin_dashboard') }}" class="flex flex-col sm:flex-row gap-2.5">
         <input type="hidden" name="status" value="{{ status_filter }}" />
         <input
           type="text"
@@ -379,10 +393,47 @@
           </a>
         </div>
       {% endif %}
+    </div>
+
+      <!-- 4. TAB PHAN HOI NGUOI DUNG (SCRUM-82) -->
+    <div id="panel-feedbacks" class="space-y-4 hidden" aria-label="Feedbacks">
+      <div class="flex flex-wrap items-center justify-between gap-3 border-b border-slate-200 pb-3">
+        <div>
+          <h2 class="text-lg font-bold text-slate-900">Phản hồi từ người dùng</h2>
+          <p class="text-xs text-slate-500">Theo dõi và xử lý góp ý, báo lỗi và yêu cầu hỗ trợ từ phụ huynh, gia sư.</p>
+        </div>
+        <button type="button" id="btn-refresh-feedbacks" class="btn btn-outline text-xs py-1.5 px-3">
+          🔄 Tải lại danh sách
+        </button>
+      </div>
+
+      <div id="feedbacks-status-msg" class="hidden" role="alert"></div>
+
+      <div class="overflow-x-auto border border-slate-200 rounded-xl">
+        <table class="w-full text-left border-collapse min-w-[780px]">
+          <thead>
+            <tr class="bg-slate-50 border-b border-slate-200 text-xs font-bold uppercase tracking-wider text-slate-600">
+              <th class="px-4 py-3">Người gửi</th>
+              <th class="px-4 py-3">Chủ đề & Nội dung</th>
+              <th class="px-4 py-3">Trạng thái</th>
+              <th class="px-4 py-3 text-right">Cập nhật</th>
+            </tr>
+          </thead>
+          <tbody id="feedbacks-tbody" class="divide-y divide-slate-200 text-sm">
+            <tr>
+              <td colspan="4" class="px-4 py-8 text-center text-slate-500 text-sm">
+                Đang tải dữ liệu...
+              </td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
     </section>
   </div>
 
   <!-- MODAL XEM PHÓNG TO ẢNH THẺ SINH VIÊN -->
+
   <div id="card-lightbox-modal" class="admin-modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="lightbox-title">
     <div class="bg-white rounded-2xl shadow-2xl max-w-3xl w-full overflow-hidden">
       <div class="flex items-start justify-between gap-4 px-5 py-4 border-b border-slate-200">
@@ -412,5 +463,5 @@
 {% endblock %}
 
 {% block extra_js %}
-  <script src="{{ url_for('static', filename='js/admin-dashboard.js') }}"></script>
+  <script src="{{ url_for('static', filename='js/admin-dashboard.js') }}?v=3"></script>
 {% endblock %}

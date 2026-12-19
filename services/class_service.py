@@ -154,4 +154,95 @@ def create_class_post(parent_id: int, form_data: Dict[str, Any]) -> Tuple[bool, 
     with db_cursor(write=True) as cursor:
         cursor.execute(sql, params)
 
+def get_parent_classes_with_applications(parent_id: int):
+    with db_cursor() as cursor:
+        cursor.execute(
+            """
+            SELECT
+                c.id,
+                c.grade,
+                c.schedule_text,
+                c.monthly_fee,
+                c.status,
+                c.tutor_id,
+                s.name AS subject_name,
+                a.name AS area_name,
+                u_tutor.full_name AS tutor_name
+            FROM classes c
+            JOIN subjects s ON s.id = c.subject_id
+            JOIN areas a ON a.id = c.area_id
+            LEFT JOIN users u_tutor ON u_tutor.id = c.tutor_id
+            WHERE c.parent_id = %s
+            ORDER BY c.id DESC
+            """,
+            (parent_id,),
+        )
+        classes = [dict(row) for row in cursor.fetchall()]
+
+        if not classes:
+            return []
+
+        class_ids = [c["id"] for c in classes]
+        placeholders = ", ".join(["%s"] * len(class_ids))
+        cursor.execute(
+            f"""
+            SELECT
+                ca.id,
+                ca.class_id,
+                ca.tutor_id,
+                ca.note,
+                ca.status,
+                u.full_name AS tutor_name
+            FROM class_applications ca
+            JOIN users u ON u.id = ca.tutor_id
+            WHERE ca.class_id IN ({placeholders})
+            ORDER BY ca.id ASC
+            """,
+            tuple(class_ids),
+        )
+        apps_by_class = {cid: [] for cid in class_ids}
+        for row in cursor.fetchall():
+            app_row = dict(row)
+            apps_by_class[app_row["class_id"]].append(app_row)
+
+        for cls in classes:
+            cls["applications"] = apps_by_class.get(cls["id"], [])
+
+    return classes
+
+
+def approve_class_application(parent_id: int, class_id: int, application_id: int):
+    with db_cursor(write=True) as cursor:
+        cursor.execute(
+            "SELECT id, status FROM classes WHERE id = %s AND parent_id = %s",
+            (class_id, parent_id),
+        )
+        cls = cursor.fetchone()
+        if not cls:
+            return False, "Không tìm thấy lớp học thuộc tài khoản của bạn."
+
+        cursor.execute(
+            "SELECT id, tutor_id FROM class_applications WHERE id = %s AND class_id = %s",
+            (application_id, class_id),
+        )
+        app_row = cursor.fetchone()
+        if not app_row:
+            return False, "Đơn ứng tuyển không hợp lệ."
+
+        tutor_id = app_row["tutor_id"] if isinstance(app_row, dict) else app_row[1]
+
+        cursor.execute(
+            "UPDATE class_applications SET status = 'ACCEPTED' WHERE id = %s AND class_id = %s",
+            (application_id, class_id),
+        )
+        cursor.execute(
+            "UPDATE class_applications SET status = 'REJECTED' WHERE class_id = %s AND id <> %s",
+            (class_id, application_id),
+        )
+        cursor.execute(
+            "UPDATE classes SET tutor_id = %s, status = 'IN_PROGRESS' WHERE id = %s AND parent_id = %s",
+            (tutor_id, class_id, parent_id),
+        )
+
+   
     return True, "Đăng tin tìm gia sư thành công."

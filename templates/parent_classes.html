@@ -1,0 +1,73 @@
+{% extends "layout.html" %}
+
+{% block title %}Quản lý lớp của tôi — HueUni{% endblock %}
+
+{% block content %}
+<section class="container" style="max-width: 960px; margin: 1.5rem auto;">
+  <h1 style="margin-bottom: 1.25rem;">Quản lý lớp của tôi</h1>
+
+  {% if not classes %}
+    <div class="card" style="padding: 1.25rem;">
+      Bạn chưa đăng lớp học nào.
+      <a href="/parent/post-class">Đăng tin tìm gia sư</a>
+    </div>
+  {% endif %}
+
+  {% for cls in classes %}
+    <article class="card" style="padding: 1.25rem; margin-bottom: 1.25rem;">
+      <div style="display: flex; justify-content: space-between; gap: 1rem; flex-wrap: wrap;">
+        <div>
+          <h2 style="margin: 0 0 0.25rem;">{{ cls.subject_name }} — {{ cls.grade }}</h2>
+          <div>Khu vực: {{ cls.area_name }} | Trạng thái: <strong>{{ cls.status }}</strong></div>
+          <div>Lịch học: {{ cls.schedule_text }} | Học phí: {{ cls.monthly_fee }} VNĐ/tháng</div>
+        </div>
+        {% if cls.tutor_id %}
+          <div>
+            <div>Gia sư phụ trách: <strong>{{ cls.tutor_name }}</strong></div>
+            <a href="/parent/contacts/{{ cls.id }}" class="btn btn-secondary">Sổ liên lạc điện tử</a>
+          </div>
+        {% endif %}
+      </div>
+
+      <hr style="margin: 1rem 0;" />
+
+      <h3 style="margin-bottom: 0.75rem;">Danh sách gia sư đã ứng tuyển</h3>
+      {% if cls.applications %}
+        <table class="table" style="width: 100%; border-collapse: collapse;">
+          <thead>
+            <tr>
+              <th style="text-align: left; padding: 0.5rem;">Gia sư</th>
+              <th style="text-align: left; padding: 0.5rem;">Lời nhắn</th>
+              <th style="text-align: left; padding: 0.5rem;">Trạng thái đơn</th>
+              <th style="text-align: left; padding: 0.5rem;">Thao tác</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for app in cls.applications %}
+              <tr>
+                <td style="padding: 0.5rem;">{{ app.tutor_name }}</td>
+                <td style="padding: 0.5rem;">{{ app.note or "-" }}</td>
+                <td style="padding: 0.5rem;">{{ app.status }}</td>
+                <td style="padding: 0.5rem;">
+                  {% if cls.status == "OPEN" and app.status == "PENDING" %}
+                    <form method="POST" action="/parent/my-classes" style="display: inline;">
+                      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}" />
+                      <input type="hidden" name="class_id" value="{{ cls.id }}" />
+                      <input type="hidden" name="application_id" value="{{ app.id }}" />
+                      <button type="submit" class="btn btn-primary">Chọn gia sư</button>
+                    </form>
+                  {% else %}
+                    <span>—</span>
+                  {% endif %}
+                </td>
+              </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      {% else %}
+        <p style="margin: 0;">Chưa có gia sư nào ứng tuyển lớp này.</p>
+      {% endif %}
+    </article>
+  {% endfor %}
+</section>
+{% endblock %}

@@ -53,3 +53,52 @@ class ContactApiIntegrationTests(unittest.TestCase):
         response = self.client.get("/contact")
         self.assertEqual(response.status_code, 200)
 
+    def test_post_contact_missing_required_fields_returns_400(self):
+        response = self.client.post(
+            "/api/contact",
+            json={
+                "sender_name": "SCRUM-87 Test",
+                "sender_email": "scrum87_test@example.com",
+            },
+        )
+        self.assertEqual(response.status_code, 400)
+
+    def test_post_contact_invalid_email_returns_400(self):
+        response = self.client.post(
+            "/api/contact",
+            json={
+                "sender_name": "SCRUM-87 Test",
+                "sender_email": "invalid-email",
+                "subject": "Kiểm thử",
+                "message": "Nội dung kiểm thử.",
+            },
+        )
+        self.assertEqual(response.status_code, 400)
+
+    def test_post_contact_valid_data_saves_feedback(self):
+        response = self.client.post(
+            "/api/contact",
+            json={
+                "sender_name": "SCRUM-87 Test",
+                "sender_email": "scrum87_test@example.com",
+                "subject": "Kiểm thử Contact",
+                "message": "Nội dung kiểm thử SCRUM-87.",
+            },
+        )
+
+        self.assertEqual(response.status_code, 201)
+        feedback_id = response.get_json()["id"]
+        self.created_feedback_ids.append(feedback_id)
+
+        with db_cursor() as cur:
+            cur.execute(
+                "SELECT id, sender_name, sender_email, status "
+                "FROM feedbacks WHERE id = %s",
+                (feedback_id,),
+            )
+            feedback = cur.fetchone()
+
+        self.assertIsNotNone(feedback)
+        self.assertEqual(feedback["sender_name"], "SCRUM-87 Test")
+        self.assertEqual(feedback["sender_email"], "scrum87_test@example.com")
+        self.assertEqual(feedback["status"], "NEW")

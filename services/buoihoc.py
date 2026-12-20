@@ -237,3 +237,90 @@ def is_tutor_assigned_to_class(
             (class_id, tutor_user_id),
         )
         return cur.fetchone() is not None
+
+
+def get_class_notebook_context(class_id: int, user_id: int, role: str) -> Optional[Dict]:
+    """Lấy thông tin lớp và xác thực user_id có phải Phụ huynh hoặc Gia sư của lớp không."""
+    normalized_role = (
+        "PARENT" if str(role or "").strip().upper() == "PARENTS"
+        else str(role or "").strip().upper()
+    )
+    with db_cursor() as cur:
+        cur.execute(
+            """
+            SELECT
+                c.id,
+                c.parent_id,
+                c.tutor_id,
+                c.grade,
+                c.schedule_text,
+                c.total_sessions,
+                c.completed_sessions,
+                c.status,
+                s.name AS subject_name,
+                a.name AS area_name,
+                pu.full_name AS parent_name,
+                tp.user_id AS tutor_user_id,
+                COALESCE(tu.full_name, '') AS tutor_name
+            FROM classes c
+            INNER JOIN subjects s ON s.id = c.subject_id
+            INNER JOIN areas a ON a.id = c.area_id
+            INNER JOIN users pu ON pu.id = c.parent_id
+            LEFT JOIN tutor_profiles tp ON tp.id = c.tutor_id
+            LEFT JOIN users tu ON tu.id = tp.user_id
+            WHERE c.id = %s
+            """,
+            (class_id,),
+        )
+        cls = cur.fetchone()
+        if not cls:
+            return None
+
+        if normalized_role == "ADMIN":
+            return cls
+        if cls["parent_id"] == user_id:
+            return cls
+        if cls["tutor_user_id"] == user_id:
+            return cls
+        return False
+
+
+def create_lesson_schedule(
+    class_id: int,
+    tutor_user_id: int,
+    lesson_date: str,
+    time_slot: str,
+    topic: str,
+) -> str:
+    """Gia sư được phân công tạo lịch buổi học mới (status = 'SCHEDULED')."""
+    clean_date = (lesson_date or "").strip()
+    clean_slot = (time_slot or "").strip()
+    clean_topic = (topic or "").strip()
+    if not clean_date or not clean_slot or not clean_topic:
+        return "Lỗi: Vui lòng nhập đầy đủ ngày học, khung giờ và nội dung buổi học."
+
+    with db_cursor(write=True) as cur:
+        cur.execute(
+            """
+            SELECT c.id, tp.user_id AS tutor_user_id
+            FROM classes c
+            LEFT JOIN tutor_profiles tp ON tp.id = c.tutor_id
+            WHERE c.id = %s
+            """,
+            (class_id,),
+        )
+        cls = cur.fetchone()
+        if not cls:
+            return f"Lỗi: Không tìm thấy lớp học #{class_id}."
+        if cls["tutor_user_id"] != tutor_user_id:
+            return "Lỗi: Chỉ gia sư được phân công của lớp mới được tạo lịch buổi học."
+
+        cur.execute(
+            """
+            INSERT INTO lessons (class_id, lesson_date, time_slot, topic, status)
+            VALUES (%s, %s, %s, %s, 'SCHEDULED')
+            """,
+            (class_id, clean_date, clean_slot, clean_topic),
+        )
+
+    return "Thành công: Đã tạo lịch buổi học mới."

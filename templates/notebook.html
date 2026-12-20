@@ -20,6 +20,50 @@
             ← Quay lại Lớp của tôi
         </a>
     </div>
+    {% if class_info %}
+    <div class="bg-white rounded-xl shadow-sm border border-slate-200 p-4 flex flex-wrap items-center justify-between gap-3 text-sm">
+        <div class="space-y-1">
+            <div class="font-semibold text-slate-800">
+                Lớp #{{ class_info.id }} — {{ class_info.subject_name }} ({{ class_info.grade }})
+            </div>
+            <div class="text-slate-600">
+                Phụ huynh: <strong>{{ class_info.parent_name }}</strong> ·
+                Gia sư: <strong>{{ class_info.tutor_name or 'Chưa ghép' }}</strong> ·
+                Trạng thái: <strong>{{ class_info.status }}</strong>
+            </div>
+        </div>
+        <div class="px-3 py-1.5 rounded-lg bg-blue-50 text-blue-800 font-semibold">
+            Tiến độ: {{ class_info.completed_sessions }} / {{ class_info.total_sessions }} buổi
+        </div>
+    </div>
+    {% endif %}
+
+    {% if is_assigned_tutor and class_id %}
+    <section class="bg-white rounded-xl shadow-sm border border-slate-200 p-5">
+        <h2 class="text-base font-bold text-slate-800 mb-3">Tạo lịch buổi học mới</h2>
+        <form method="POST" action="{{ url_for('class.class_notebook', class_id=class_id) }}" class="grid grid-cols-1 md:grid-cols-4 gap-3">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}" />
+            <input type="hidden" name="action" value="create_lesson" />
+            <div>
+                <label class="block text-xs font-semibold text-slate-600 mb-1">Ngày học</label>
+                <input type="date" name="lesson_date" required class="w-full border border-slate-300 rounded-lg px-3 py-2 text-sm" />
+            </div>
+            <div>
+                <label class="block text-xs font-semibold text-slate-600 mb-1">Khung giờ</label>
+                <input type="text" name="time_slot" placeholder="VD: 19:00 - 20:30" required class="w-full border border-slate-300 rounded-lg px-3 py-2 text-sm" />
+            </div>
+            <div class="md:col-span-2 flex gap-2 items-end">
+                <div class="flex-1">
+                    <label class="block text-xs font-semibold text-slate-600 mb-1">Nội dung buổi học</label>
+                    <input type="text" name="topic" placeholder="VD: Luyện đề chương hàm số" required class="w-full border border-slate-300 rounded-lg px-3 py-2 text-sm" />
+                </div>
+                <button type="submit" class="px-4 py-2 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-semibold whitespace-nowrap">
+                    Tạo lịch
+                </button>
+            </div>
+        </form>
+    </section>
+    {% endif %}
 
     {% if lessons %}
     <div class="bg-white rounded-xl shadow-sm border border-slate-200 overflow-x-auto">
@@ -48,6 +92,17 @@
                     <td class="p-3">
                         <div class="font-medium text-slate-800">{{ lesson.topic or 'Chưa cập nhật nội dung' }}</div>
                         <div class="text-xs text-slate-500 mt-1">{{ lesson.progress_note or 'Chưa có ghi chú tiến độ' }}</div>
+                        {% if is_assigned_tutor and class_id and lesson.status == 'SCHEDULED' %}
+                        <form method="POST" action="{{ url_for('class.class_notebook', class_id=class_id) }}" class="mt-2 flex flex-col sm:flex-row gap-2">
+                            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}" />
+                            <input type="hidden" name="action" value="check_in" />
+                            <input type="hidden" name="lesson_id" value="{{ lesson.lesson_id }}" />
+                            <input type="text" name="progress_note" placeholder="Ghi chú tiến độ khi điểm danh..." class="flex-1 border border-slate-300 rounded-md px-2.5 py-1.5 text-xs" />
+                            <button type="submit" class="px-3 py-1.5 rounded-md bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold whitespace-nowrap">
+                                Điểm danh hoàn thành
+                            </button>
+                        </form>
+                        {% endif %}
                     </td>
                     <td class="p-3 whitespace-nowrap">
                         {% if lesson.status == 'COMPLETED' %}

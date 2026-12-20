@@ -1,7 +1,15 @@
 from flask import Blueprint, abort, flash, redirect, render_template, request, session, url_for
 
-from services.api_access import role_required
-from services.buoihoc import get_student_electronic_notebook, submit_tutor_review
+from services.api_access import login_required, role_required
+from services.buoihoc import (
+    check_in_lesson,
+    create_lesson_schedule,
+    get_class_notebook_context,
+    get_student_electronic_notebook,
+    get_tutor_electronic_notebook,
+    is_tutor_assigned_to_class,
+    submit_tutor_review,
+)
 from services.class_application_service import apply_for_class as apply_for_class_service
 from services.class_service import (
     approve_class_application,
@@ -14,8 +22,6 @@ from services.class_service import (
 
 class_bp = Blueprint("class", __name__)
 @class_bp.route("/classes")
-
-
 def classes_list():
     subject_id = request.args.get("subject", "").strip()
     area_id = request.args.get("area", "").strip()
@@ -120,3 +126,59 @@ def submit_lesson_review(lesson_id):
     )
     flash(msg, "success" if msg.startswith("Thành công:") else "danger")
     return redirect(redirect_url)
+
+@class_bp.route("/classes/<int:class_id>/notebook", methods=["GET", "POST"])
+@login_required
+def class_notebook(class_id):
+    user_id = session.get("user_id")
+    role = session.get("role")
+    ctx = get_class_notebook_context(class_id=class_id, user_id=user_id, role=role)
+
+    if ctx is None:
+        abort(404)
+    if ctx is False:
+        abort(403)
+
+    is_assigned_tutor = (role == "TUTOR" and ctx["tutor_user_id"] == user_id)
+
+    if request.method == "POST":
+        if not is_assigned_tutor:
+            abort(403)
+
+        action = (request.form.get("action") or "").strip()
+        if action == "create_lesson":
+            msg = create_lesson_schedule(
+                class_id=class_id,
+                tutor_user_id=user_id,
+                lesson_date=request.form.get("lesson_date", ""),
+                time_slot=request.form.get("time_slot", ""),
+                topic=request.form.get("topic", ""),
+            )
+            flash(msg, "success" if msg.startswith("Thành công:") else "danger")
+        elif action == "check_in":
+            try:
+                lesson_id = int(request.form.get("lesson_id", "0"))
+            except ValueError:
+                flash("Lỗi: Mã buổi học không hợp lệ.", "danger")
+                return redirect(url_for("class.class_notebook", class_id=class_id))
+
+            progress_note = request.form.get("progress_note", "")
+            msg = check_in_lesson(
+                lesson_id=lesson_id,
+                progress_note=progress_note,
+                tutor_user_id=user_id,
+            )
+            flash(msg, "success" if msg.startswith("Thành công:") else "warning")
+        else:
+            flash("Lỗi: Thao tác không hợp lệ.", "danger")
+
+        return redirect(url_for("class.class_notebook", class_id=class_id))
+
+    lessons = get_student_electronic_notebook(class_id=class_id)
+    return render_template(
+        "notebook.html",
+        class_info=ctx,
+        lessons=lessons,
+        class_id=class_id,
+        is_assigned_tutor=is_assigned_tutor,
+    )

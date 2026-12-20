@@ -1,0 +1,55 @@
+﻿from pathlib import Path
+import sys
+import unittest
+
+PROJECT_ROOT = Path(__file__).resolve().parent.parent
+if str(PROJECT_ROOT) not in sys.path:
+    sys.path.insert(0, str(PROJECT_ROOT))
+
+import app as app_mod
+from database.db import db_cursor
+
+
+class ContactApiIntegrationTests(unittest.TestCase):
+    ADMIN_ID = 1
+    TUTOR_ID = 2
+
+    def setUp(self):
+        self.original_testing = app_mod.app.config.get("TESTING")
+        app_mod.app.config["TESTING"] = True
+        self.client = app_mod.app.test_client()
+        self.created_feedback_ids = []
+
+    def tearDown(self):
+        with db_cursor(write=True) as cur:
+            for feedback_id in self.created_feedback_ids:
+                cur.execute(
+                    "DELETE FROM feedbacks WHERE id = %s",
+                    (feedback_id,),
+                )
+
+        app_mod.app.config["TESTING"] = self.original_testing
+
+    def _set_user(self, user_id):
+        with self.client.session_transaction() as sess:
+            sess["user_id"] = user_id
+
+    def _create_feedback(self):
+        response = self.client.post(
+            "/api/contact",
+            json={
+                "sender_name": "SCRUM-87 Test",
+                "sender_email": "scrum87_test@example.com",
+                "subject": "Kiểm thử Contact",
+                "message": "Nội dung kiểm thử SCRUM-87.",
+            },
+        )
+        self.assertEqual(response.status_code, 201)
+        feedback_id = response.get_json()["id"]
+        self.created_feedback_ids.append(feedback_id)
+        return feedback_id
+
+    def test_get_contact_page_returns_200(self):
+        response = self.client.get("/contact")
+        self.assertEqual(response.status_code, 200)
+

@@ -102,3 +102,44 @@ class ContactApiIntegrationTests(unittest.TestCase):
         self.assertEqual(feedback["sender_name"], "SCRUM-87 Test")
         self.assertEqual(feedback["sender_email"], "scrum87_test@example.com")
         self.assertEqual(feedback["status"], "NEW")
+    def test_patch_contact_guest_returns_401(self):
+        feedback_id = self._create_feedback()
+
+        response = self.client.patch(
+            f"/api/contact/{feedback_id}/status",
+            json={"status": "READ"},
+        )
+        self.assertEqual(response.status_code, 401)
+
+    def test_patch_contact_non_admin_returns_403(self):
+        feedback_id = self._create_feedback()
+        self._set_user(self.TUTOR_ID)
+
+        response = self.client.patch(
+            f"/api/contact/{feedback_id}/status",
+            json={"status": "READ"},
+        )
+        self.assertEqual(response.status_code, 403)
+
+    def test_patch_contact_invalid_status_returns_400(self):
+        feedback_id = self._create_feedback()
+        self._set_user(self.ADMIN_ID)
+
+        response = self.client.patch(
+            f"/api/contact/{feedback_id}/status",
+            json={"status": "INVALID"},
+        )
+        self.assertEqual(response.status_code, 400)
+
+    def test_patch_contact_nonexistent_id_returns_404(self):
+        self._set_user(self.ADMIN_ID)
+
+        with db_cursor() as cur:
+            cur.execute("SELECT COALESCE(MAX(id), 0) + 1 AS next_id FROM feedbacks")
+            nonexistent_id = cur.fetchone()["next_id"]
+
+        response = self.client.patch(
+            f"/api/contact/{nonexistent_id}/status",
+            json={"status": "READ"},
+        )
+        self.assertEqual(response.status_code, 404)

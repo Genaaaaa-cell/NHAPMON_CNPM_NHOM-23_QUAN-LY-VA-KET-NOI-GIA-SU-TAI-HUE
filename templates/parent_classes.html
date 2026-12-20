@@ -24,7 +24,7 @@
         {% if cls.tutor_id %}
           <div>
             <div>Gia sư phụ trách: <strong>{{ cls.tutor_name }}</strong></div>
-            <a href="/parent/contacts/{{ cls.id }}" class="btn btn-secondary">Sổ liên lạc điện tử</a>
+            {# TODO: bật lại khi có route sổ liên lạc: <a href="/parent/contacts/{{ cls.id }}" class="btn btn-secondary">Sổ liên lạc điện tử</a> #}
           </div>
         {% endif %}
       </div>
@@ -46,7 +46,7 @@
             {% for app in cls.applications %}
               <tr>
                 <td style="padding: 0.5rem;">{{ app.tutor_name }}</td>
-                <td style="padding: 0.5rem;">{{ app.note or "-" }}</td>
+                <td style="padding: 0.5rem;">{{ app.message or "-" }}</td>
                 <td style="padding: 0.5rem;">{{ app.status }}</td>
                 <td style="padding: 0.5rem;">
                   {% if cls.status == "OPEN" and app.status == "PENDING" %}

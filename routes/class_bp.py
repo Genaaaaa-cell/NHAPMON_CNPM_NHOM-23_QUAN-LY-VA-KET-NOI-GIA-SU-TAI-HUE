@@ -3,16 +3,18 @@ from flask import Blueprint, abort, flash, redirect, render_template, request, s
 from services.api_access import role_required
 from services.class_application_service import apply_for_class as apply_for_class_service
 from services.class_service import (
+    approve_class_application,
     create_class_post,
     get_class_detail,
     get_class_form_options,
     get_open_classes,
+    get_parent_classes_with_applications,
 )
 
 class_bp = Blueprint("class", __name__)
-
-
 @class_bp.route("/classes")
+
+
 def classes_list():
     subject_id = request.args.get("subject", "").strip()
     area_id = request.args.get("area", "").strip()
@@ -48,15 +50,24 @@ def apply_for_class(class_id):
     flash(message, "success" if success else "warning")
     return redirect(url_for("class.class_detail", class_id=class_id))
 
-
-@class_bp.route("/parent/my-classes")
+@class_bp.route("/parent/my-classes", methods=["GET", "POST"])
 @role_required("PARENT")
-def parent_pages():
-    flash(f"Khu vực Phụ huynh HueUni: {request.path}.", "info")
-    from services.catalog import page_data
-    return render_template("index.html", **page_data())
+def parent_my_classes():
+    parent_id = session.get("user_id")
+    if request.method == "POST":
+        try:
+            class_id = int(request.form.get("class_id", "0"))
+            application_id = int(request.form.get("application_id", "0"))
+        except ValueError:
+            flash("Dữ liệu duyệt gia sư không hợp lệ.", "danger")
+            return redirect("/parent/my-classes")
 
+        ok, msg = approve_class_application(parent_id, class_id, application_id)
+        flash(msg, "success" if ok else "danger")
+        return redirect("/parent/my-classes")
 
+    classes = get_parent_classes_with_applications(parent_id)
+    return render_template("parent_classes.html", classes=classes)
 @class_bp.route("/parent/post-class", methods=["GET", "POST"])
 @role_required("PARENT")
 def post_class():

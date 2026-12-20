@@ -17,12 +17,10 @@ from services.class_service import (
     get_class_detail,
     get_class_form_options,
     get_open_classes,
-    approve_class_application,
     create_class_post,
     get_class_detail,
     get_class_form_options,
     get_open_classes,
-    get_parent_classes_with_applications,
 )
 from services.password_service import handle_change_password
 
@@ -165,24 +163,6 @@ def unauthorized_error(exc):
     flash("Vui lòng đăng nhập để truy cập trang này.", "warning")
     return redirect(url_for("auth.login"))
 
-@app.route("/parent/my-classes", methods=["GET", "POST"])
-@role_required("PARENT")
-def parent_my_classes():
-    parent_id = session.get("user_id")
-    if request.method == "POST":
-        try:
-            class_id = int(request.form.get("class_id", "0"))
-            application_id = int(request.form.get("application_id", "0"))
-        except ValueError:
-            flash("Dữ liệu duyệt gia sư không hợp lệ.", "danger")
-            return redirect("/parent/my-classes")
-
-        ok, msg = approve_class_application(parent_id, class_id, application_id)
-        flash(msg, "success" if ok else "danger")
-        return redirect("/parent/my-classes")
-
-    classes = get_parent_classes_with_applications(parent_id)
-    return render_template("parent_classes.html", classes=classes)
 
 @app.errorhandler(403)
 def forbidden_error(exc):

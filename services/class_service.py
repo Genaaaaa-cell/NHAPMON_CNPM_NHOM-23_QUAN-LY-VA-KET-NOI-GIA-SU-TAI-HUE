@@ -153,6 +153,7 @@ def create_class_post(parent_id: int, form_data: Dict[str, Any]) -> Tuple[bool, 
 
     with db_cursor(write=True) as cursor:
         cursor.execute(sql, params)
+        return True, "Đăng tin tìm gia sư thành công."
 
 def get_parent_classes_with_applications(parent_id: int):
     with db_cursor() as cursor:
@@ -171,7 +172,8 @@ def get_parent_classes_with_applications(parent_id: int):
             FROM classes c
             JOIN subjects s ON s.id = c.subject_id
             JOIN areas a ON a.id = c.area_id
-            LEFT JOIN users u_tutor ON u_tutor.id = c.tutor_id
+            LEFT JOIN tutor_profiles tp_assigned ON tp_assigned.id = c.tutor_id
+            LEFT JOIN users u_tutor ON u_tutor.id = tp_assigned.user_id
             WHERE c.parent_id = %s
             ORDER BY c.id DESC
             """,
@@ -190,11 +192,12 @@ def get_parent_classes_with_applications(parent_id: int):
                 ca.id,
                 ca.class_id,
                 ca.tutor_id,
-                ca.note,
+                ca.message,
                 ca.status,
                 u.full_name AS tutor_name
             FROM class_applications ca
-            JOIN users u ON u.id = ca.tutor_id
+            JOIN tutor_profiles tp ON tp.id = ca.tutor_id
+            JOIN users u ON u.id = tp.user_id
             WHERE ca.class_id IN ({placeholders})
             ORDER BY ca.id ASC
             """,
@@ -221,8 +224,11 @@ def approve_class_application(parent_id: int, class_id: int, application_id: int
         if not cls:
             return False, "Không tìm thấy lớp học thuộc tài khoản của bạn."
 
+        cls_status = cls["status"] if isinstance(cls, dict) else cls[1]
+        if cls_status != "OPEN":
+            return False, "Lớp học không còn ở trạng thái mở nhận gia sư."
         cursor.execute(
-            "SELECT id, tutor_id FROM class_applications WHERE id = %s AND class_id = %s",
+            "SELECT id, tutor_id, status FROM class_applications WHERE id = %s AND class_id = %s",
             (application_id, class_id),
         )
         app_row = cursor.fetchone()
@@ -230,19 +236,20 @@ def approve_class_application(parent_id: int, class_id: int, application_id: int
             return False, "Đơn ứng tuyển không hợp lệ."
 
         tutor_id = app_row["tutor_id"] if isinstance(app_row, dict) else app_row[1]
+        app_status = app_row["status"] if isinstance(app_row, dict) else app_row[2]
+        if app_status != "PENDING":
+            return False, "Đơn ứng tuyển này đã được xử lý trước đó."
 
         cursor.execute(
             "UPDATE class_applications SET status = 'ACCEPTED' WHERE id = %s AND class_id = %s",
             (application_id, class_id),
         )
         cursor.execute(
-            "UPDATE class_applications SET status = 'REJECTED' WHERE class_id = %s AND id <> %s",
+            "UPDATE class_applications SET status = 'REJECTED' WHERE class_id = %s AND id <> %s AND status = 'PENDING'",
             (class_id, application_id),
         )
         cursor.execute(
             "UPDATE classes SET tutor_id = %s, status = 'IN_PROGRESS' WHERE id = %s AND parent_id = %s",
             (tutor_id, class_id, parent_id),
         )
-
-   
-    return True, "Đăng tin tìm gia sư thành công."
+        return True, "Đã duyệt chọn gia sư và cập nhật trạng thái lớp."

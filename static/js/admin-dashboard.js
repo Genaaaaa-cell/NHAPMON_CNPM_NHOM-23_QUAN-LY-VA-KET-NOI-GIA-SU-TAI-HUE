@@ -74,12 +74,17 @@ document.addEventListener('DOMContentLoaded', () => {
 });
 
 // ==========================================================================
-// HUEUNI - ADMIN DASHBOARD: FEEDBACKS TAB (SCRUM-82)
+// HUEUNI - ADMIN DASHBOARD: TABS (TUTORS / TUITION / FEEDBACKS)
 // ==========================================================================
 document.addEventListener("DOMContentLoaded", function () {
-  var tabFeedbacks = document.getElementById("tab-btn-feedbacks");
+  var root = document.querySelector("[data-admin-root]");
   var tabTutors = document.getElementById("tab-btn-tutors");
+  var tabTuition = document.getElementById("tab-btn-tuition");
+  var tabFeedbacks = document.getElementById("tab-btn-feedbacks");
+  var panelTutors = document.getElementById("panel-tutors");
+  var panelTuition = document.getElementById("panel-tuition");
   var panelFeedbacks = document.getElementById("panel-feedbacks");
+  var filterPills = document.getElementById("tutor-filter-pills");
   var tbody = document.getElementById("feedbacks-tbody");
   var refreshBtn = document.getElementById("btn-refresh-feedbacks");
   var badgeCount = document.getElementById("feedback-badge-count");
@@ -87,6 +92,7 @@ document.addEventListener("DOMContentLoaded", function () {
 
   if (!tabFeedbacks || !panelFeedbacks || !tbody) return;
   var csrfToken = tabFeedbacks.getAttribute("data-csrf-token") || "";
+  var feedbacksLoaded = false;
 
   function showMsg(type, text) {
     if (!msgBox) return;
@@ -195,35 +201,26 @@ document.addEventListener("DOMContentLoaded", function () {
       });
   }
 
-  var panelTutors = document.getElementById("panel-tutors");
-  var filterPills = document.getElementById("tutor-filter-pills");
+  function setTabButtonState(btn, isActive) {
+    if (!btn) return;
+    btn.classList.toggle("admin-tab-active", isActive);
+    btn.classList.toggle("admin-tab-idle", !isActive);
+    btn.setAttribute("aria-selected", isActive ? "true" : "false");
+  }
 
   function showTab(which) {
-    if (which === "feedbacks") {
-      tabFeedbacks.classList.remove("admin-tab-idle");
-      tabFeedbacks.classList.add("admin-tab-active");
-      tabFeedbacks.setAttribute("aria-selected", "true");
-      if (tabTutors) {
-        tabTutors.classList.remove("admin-tab-active");
-        tabTutors.classList.add("admin-tab-idle");
-        tabTutors.setAttribute("aria-selected", "false");
-      }
-      if (panelTutors) panelTutors.classList.add("hidden");
-      if (filterPills) filterPills.classList.add("hidden");
-      panelFeedbacks.classList.remove("hidden");
+    setTabButtonState(tabTutors, which === "tutors");
+    setTabButtonState(tabTuition, which === "tuition");
+    setTabButtonState(tabFeedbacks, which === "feedbacks");
+
+    if (panelTutors) panelTutors.classList.toggle("hidden", which !== "tutors");
+    if (filterPills) filterPills.classList.toggle("hidden", which !== "tutors");
+    if (panelTuition) panelTuition.classList.toggle("hidden", which !== "tuition");
+    if (panelFeedbacks) panelFeedbacks.classList.toggle("hidden", which !== "feedbacks");
+
+    if (which === "feedbacks" && !feedbacksLoaded) {
+      feedbacksLoaded = true;
       loadFeedbacks();
-    } else {
-      if (tabTutors) {
-        tabTutors.classList.remove("admin-tab-idle");
-        tabTutors.classList.add("admin-tab-active");
-        tabTutors.setAttribute("aria-selected", "true");
-      }
-      tabFeedbacks.classList.remove("admin-tab-active");
-      tabFeedbacks.classList.add("admin-tab-idle");
-      tabFeedbacks.setAttribute("aria-selected", "false");
-      panelFeedbacks.classList.add("hidden");
-      if (panelTutors) panelTutors.classList.remove("hidden");
-      if (filterPills) filterPills.classList.remove("hidden");
     }
   }
 
@@ -238,5 +235,21 @@ document.addEventListener("DOMContentLoaded", function () {
     });
   }
 
-  if (refreshBtn) refreshBtn.addEventListener("click", loadFeedbacks);
+  if (tabTuition) {
+    tabTuition.addEventListener("click", function (e) {
+      e.preventDefault();
+      showTab("tuition");
+    });
+  }
+
+  if (root && root.getAttribute("data-active-tab") === "feedbacks") {
+    showTab("feedbacks");
+  }
+
+  if (refreshBtn) {
+    refreshBtn.addEventListener("click", function () {
+      feedbacksLoaded = true;
+      loadFeedbacks();
+    });
+  }
 });

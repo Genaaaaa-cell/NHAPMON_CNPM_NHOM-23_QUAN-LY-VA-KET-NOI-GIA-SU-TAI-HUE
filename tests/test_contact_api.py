@@ -143,3 +143,27 @@ class ContactApiIntegrationTests(unittest.TestCase):
             json={"status": "READ"},
         )
         self.assertEqual(response.status_code, 404)
+    def test_patch_contact_status_transitions_new_read_resolved(self):
+        feedback_id = self._create_feedback()
+        self._set_user(self.ADMIN_ID)
+
+        for status in ("READ", "RESOLVED"):
+            response = self.client.patch(
+                f"/api/contact/{feedback_id}/status",
+                json={"status": status},
+            )
+            self.assertEqual(response.status_code, 200)
+            self.assertEqual(response.get_json()["status"], status)
+
+        with db_cursor() as cur:
+            cur.execute(
+                "SELECT status FROM feedbacks WHERE id = %s",
+                (feedback_id,),
+            )
+            feedback = cur.fetchone()
+
+        self.assertEqual(feedback["status"], "RESOLVED")
+
+
+if __name__ == "__main__":
+    unittest.main()

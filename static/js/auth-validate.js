@@ -22,6 +22,7 @@ document.addEventListener('DOMContentLoaded', () => {
   const forgotModal = document.getElementById('forgot-modal');
   const termsModal = document.getElementById('terms-modal');
   const fillSampleBtn = document.getElementById('fill-sample-btn');
+  const demoAccountButtons = document.getElementById('demo-account-buttons');
   const regRoleInput = document.getElementById('reg-role');
   const tutorFields = document.getElementById('tutor-fields');
   const regUniversity = document.getElementById('reg-university');
@@ -180,6 +181,8 @@ document.addEventListener('DOMContentLoaded', () => {
   function switchTab(targetTab) {
     const isLogin = targetTab !== 'register';
     state.activeTab = isLogin ? 'login' : 'register';
+    demoAccountButtons?.classList.toggle('hidden', !isLogin);
+    fillSampleBtn?.classList.toggle('hidden', isLogin);
 
     if (document.activeElement && typeof document.activeElement.blur === 'function') {
       document.activeElement.blur();
@@ -494,34 +497,53 @@ document.addEventListener('DOMContentLoaded', () => {
       });
     } catch (_) {}
   }
-
   // -------------------- 9. DIEN DU LIEU MAU & MODAL --------------------
-  fillSampleBtn?.addEventListener('click', () => {
-    if (state.activeTab === 'login') {
+  const demoAccounts = {
+    admin: 'admin',
+    giasu: 'giasu',
+    phuhuynh: 'phuhuynh',
+  };
+
+  demoAccountButtons?.querySelectorAll('[data-demo-account]').forEach((button) => {
+    button.addEventListener('click', () => {
+      const account = demoAccounts[button.dataset.demoAccount];
+      if (!account) return;
+
       const idInput = document.getElementById('login-identifier');
       const pwInput = document.getElementById('login-password');
-      if (idInput) idInput.value = 'giasu_dung';
-      if (pwInput) pwInput.value = 'Password123@';
+
+      if (!idInput || !pwInput) return;
+
+      idInput.value = account;
+      pwInput.value = 'Password123@';
+
       clearFormErrors(loginForm);
-      showToast('Đã điền dữ liệu mẫu', 'Nhấn "Đăng nhập hệ thống" để tiếp tục.', 'info');
-      return;
-    }
+      showToast('Đã điền tài khoản mẫu', `Tài khoản: ${account}`, 'info');
+    });
+  });
+
+  fillSampleBtn?.addEventListener('click', () => {
+    if (state.activeTab !== 'register') return;
 
     const isTutor = state.registerRole === 'TUTOR';
     const setVal = (id, val) => {
       const el = document.getElementById(id);
       if (el) el.value = val;
     };
+
     setVal('reg-fullname', isTutor ? 'Trần Hoàng Minh Khôi' : 'Chị Nguyễn Thị Mai');
     setVal('reg-username', isTutor ? 'giasu_khoi' : 'phuhuynh_mai');
     setVal('reg-phone', '0912345678');
     setVal('reg-email', isTutor ? '23t1020891@husc.edu.vn' : 'phmai@gmail.com');
+
     if (isTutor) {
       if (regUniversity && regUniversity.options.length > 1) regUniversity.selectedIndex = 1;
       setVal('reg-code', '23T1020891');
     }
+
     setVal('reg-password', 'SinhVienHue#2026');
     setVal('reg-confirm-password', 'SinhVienHue#2026');
+
     const termsCb = document.getElementById('reg-terms');
     if (termsCb) termsCb.checked = true;
 

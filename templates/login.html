@@ -60,10 +60,22 @@
 
   <div class="auth-form-panel">
     <div class="auth-toolbar">
-      <span class="inline-flex items-center gap-1.5 text-xs text-slate-500"><i data-lucide="shield-check" class="w-4 h-4 text-emerald-600"></i> Xác thực bảo mật</span>
-      <button type="button" id="fill-sample-btn" class="auth-sample-btn"><i data-lucide="wand-2" class="w-3.5 h-3.5"></i> Điền dữ liệu mẫu</button>
-    </div>
+      <span class="inline-flex items-center gap-1.5 text-xs text-slate-500">
+        <i data-lucide="shield-check" class="w-4 h-4 text-emerald-600"></i>
+        Xác thực bảo mật
+      </span>
 
+      <div id="demo-account-buttons" class="auth-sample-actions">
+        <button type="button" class="auth-sample-btn" data-demo-account="admin">Admin</button>
+        <button type="button" class="auth-sample-btn" data-demo-account="giasu">Gia sư</button>
+        <button type="button" class="auth-sample-btn" data-demo-account="phuhuynh">Phụ huynh</button>
+      </div>
+
+      <button type="button" id="fill-sample-btn" class="auth-sample-btn">
+        <i data-lucide="wand-2" class="w-3.5 h-3.5"></i>
+        Điền mẫu đăng ký
+      </button>
+    </div>
     <div class="auth-card">
       {% if error or server_error %}<div class="alert alert-danger mb-4" role="alert" data-server-error><span>⚠️ {{ error or server_error }}</span></div>{% endif %}
       {% if errors %}<div class="alert alert-danger mb-4" role="alert" data-server-errors='{{ errors | tojson }}'><ul class="list-disc pl-4 space-y-0.5 text-xs">{% for field, msg in errors.items() %}<li>{{ msg }}</li>{% endfor %}</ul></div>{% endif %}

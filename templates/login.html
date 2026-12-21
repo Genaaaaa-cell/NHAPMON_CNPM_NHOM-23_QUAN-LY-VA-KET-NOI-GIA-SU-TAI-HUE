@@ -79,7 +79,7 @@
         <p class="text-sm text-slate-500 mt-1 mb-5">Đăng nhập tài khoản Phụ huynh, Gia sư hoặc Admin HueUni.</p>
         <form id="login-form" method="POST" action="/login" novalidate class="space-y-4">
           <input type="hidden" name="csrf_token" value="{{ csrf_val }}" />
-          {{ text_field('login-identifier', 'username', 'Tên đăng nhập / Email / Mã SV', 'user-check', 'text', form_values.get('username', ''), 'VD: giasu hoặc phuhuynh', 'username', true, 'error-login-identifier') }}
+          {{ text_field('login-identifier', 'username', 'Tên đăng nhập / Email / Mã SV', 'user-check', 'text', form_values.get('username', ''), 'VD: admin, giasu hoặc phuhuynh', 'username', true, 'error-login-identifier') }}
           {{ text_field('login-password', 'password', 'Mật khẩu', 'lock', 'password', '', 'Nhập mật khẩu của bạn', 'current-password', true, 'error-login-password') }}
           <div class="flex items-center justify-between pt-1">
             <label for="remember-me" class="inline-flex items-center gap-2 is-clickable"><input type="checkbox" id="remember-me" name="remember" value="1" checked class="w-4 h-4 rounded border-slate-300 text-indigo-600" /><span class="text-sm text-slate-600">Ghi nhớ đăng nhập</span></label>

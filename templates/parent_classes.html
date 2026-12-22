@@ -24,7 +24,7 @@
         {% if cls.tutor_id %}
           <div>
             <div>Gia sư phụ trách: <strong>{{ cls.tutor_name }}</strong></div>
-            {# TODO: bật lại khi có route sổ liên lạc: <a href="/parent/contacts/{{ cls.id }}" class="btn btn-secondary">Sổ liên lạc điện tử</a> #}
+            <a href="{{ url_for('class.parent_notebook', class_id=cls.id) }}" class="btn btn-secondary" style="margin-top: 0.4rem; display: inline-block;">📓 Sổ liên lạc điện tử</a>
           </div>
         {% endif %}
       </div>

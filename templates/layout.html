@@ -399,7 +399,7 @@
                 {% if is_parent %}
                   <a href="/parent/post-class" class="dropdown-item" role="menuitem">➕ Đăng tin tìm gia sư</a>
                   <a href="/parent/my-classes" class="dropdown-item" role="menuitem">📋 Quản lý lớp của tôi</a>
-          <a href="/parent/my-classes" class="dropdown-item">📓 Sổ liên lạc</a>
+                  <a href="{{ url_for('class.parent_notebook') }}" class="dropdown-item" role="menuitem">📓 Sổ liên lạc</a>
                 {% elif is_tutor %}
                   <a href="/tutor/profile" class="dropdown-item" role="menuitem">🪪 Hồ sơ gia sư</a>
                   <a href="/tutor/applications" class="dropdown-item" role="menuitem">📝 Lớp đã ứng tuyển</a>

@@ -1,4 +1,5 @@
 from functools import wraps
+import secrets
 from flask import abort, flash, redirect, request, session, url_for
 from database.db import db_cursor
 
@@ -87,3 +88,10 @@ def role_required(*allowed_roles):
         return wrapped
 
     return decorator
+
+def generate_csrf_token() -> str:
+    token = session.get("_csrf_token")
+    if not token:
+        token = secrets.token_urlsafe(32)
+        session["_csrf_token"] = token
+    return token

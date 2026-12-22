@@ -5,7 +5,7 @@ from flask import (
     render_template, request, session, url_for
 )
 
-from services.api_access import login_required
+from services.api_access import generate_csrf_token, login_required
 from services.auth_service import AuthService
 from services.catalog import page_data
 from services.password_service import handle_change_password
@@ -18,15 +18,6 @@ _EMAIL_RE = re.compile(r"^[^\s@]+@[^\s@]+\.[^\s@]+$")
 
 def universities():
     return [row["uni_name"] for row in AuthService().get_all_universities()]
-
-
-def generate_csrf_token():
-    token = session.get("_csrf_token")
-    if not token:
-        from secrets import token_urlsafe
-        token = token_urlsafe(32)
-        session["_csrf_token"] = token
-    return token
 
 
 @auth_bp.route("/api")

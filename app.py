@@ -12,32 +12,12 @@ import click
 from flask import Flask, abort, flash, jsonify, redirect, render_template, request, session, url_for
 from mysql.connector import Error as MySQLError
 
-from services.class_service import (
-    create_class_post,
-    get_class_detail,
-    get_class_form_options,
-    get_open_classes,
-    create_class_post,
-    get_class_detail,
-    get_class_form_options,
-    get_open_classes,
-)
-from services.password_service import handle_change_password
 
 # Import database.db truoc de nap .env / database/project.env qua database.config
 from database.db import init_db
 from services.api_access import is_api_request, login_required, role_required, generate_csrf_token
-from services.auth_service import AuthService
-from services.catalog import page_data
-from services.matching_service import build_tutors_page_data
 from services.contact_api import contact_bp
-from services.tutor_profile_service import (
-    build_tutor_detail_data,
-    get_tutor_profile_by_user_id,
-    get_tutor_profile_form_options,
-    update_tutor_profile_info,
-    upload_student_card,
-)
+
 app = Flask(__name__)
 
 _secret_key = os.environ.get("FLASK_SECRET_KEY")

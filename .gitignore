@@ -30,3 +30,6 @@ Thumbs.db
 # Uploaded student ID card images (keep directory placeholder only)
 static/uploads/cards/*
 !static/uploads/cards/.gitkeep
+
+static/uploads/student_cards/*
+!static/uploads/student_cards/.gitkeep

@@ -26,7 +26,7 @@ from services.password_service import handle_change_password
 
 # Import database.db truoc de nap .env / database/project.env qua database.config
 from database.db import init_db
-from services.api_access import is_api_request, login_required, role_required
+from services.api_access import is_api_request, login_required, role_required, generate_csrf_token
 from services.auth_service import AuthService
 from services.catalog import page_data
 from services.matching_service import build_tutors_page_data
@@ -75,14 +75,6 @@ _RATE_LIMITS = {
     ("POST", "/forgot-password"): (5, 60),
     ("POST", "/api/contact"): (10, 60),
 }
-
-
-def generate_csrf_token() -> str:
-    token = session.get("_csrf_token")
-    if not token:
-        token = secrets.token_urlsafe(32)
-        session["_csrf_token"] = token
-    return token
 
 
 @app.context_processor

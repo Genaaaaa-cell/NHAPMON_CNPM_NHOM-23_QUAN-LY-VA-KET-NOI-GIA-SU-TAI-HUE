@@ -11,9 +11,8 @@
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@600;700;800&display=swap" rel="stylesheet" />
   <script src="https://cdn.tailwindcss.com/3.4.17"></script>
 
-  <!-- CSS Hệ thống thiết kế & Responsive dùng chung -->
+  <!-- CSS Hệ thống thiết kế dùng chung -->
   <link rel="stylesheet" href="{{ url_for('static', filename='css/design-system.css') }}" />
-  <link rel="stylesheet" href="{{ url_for('static', filename='css/responsive.css') }}" />
 
   <style>
     /* Khung Layout dùng chung — đồng bộ biến từ design-system.css */
@@ -289,6 +288,9 @@
     }
   </style>
 
+  <!-- Responsive CSS phải đặt SAU <style> để ghi đè đúng trên màn hình tablet/điện thoại -->
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/responsive.css') }}?v=6" />
+
   {% block extra_css %}{% endblock %}
 </head>
 <body>
@@ -509,7 +511,7 @@
   </footer>
 
   <!-- JS Dùng chung -->
-  <script src="{{ url_for('static', filename='js/main.js') }}"></script>
+  <script src="{{ url_for('static', filename='js/main.js') }}?v=4"></script>
   {% block extra_js %}{% endblock %}
 </body>
 </html>

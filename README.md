@@ -81,4 +81,3 @@
 | 25S1020086 | Hà Xuân Quảng | Tách cấu trúc `routes/` (Flask Blueprints), quản lý hồ sơ & đơn ứng tuyển gia sư (`/tutor/applications`), nút điền nhanh tài khoản demo `/login`, kiểm thử Contact API | #44, #45, #48, #50, #53, #58, #60 | 100 |
 | 25S1020045 | Trương Quang Huy | Đăng lớp `/parent/post-class`, đổi mật khẩu, quản lý lớp & duyệt ghép gia sư `/parent/my-classes`, sổ liên lạc & điểm danh MySQL `/classes/<id>/notebook`, gộp `generate_csrf_token()` & dọn `app.py` | #46, #47, #51, #54, #57, #63, #64 | 100 |
 
-Ghi chú: Trong lịch sử Git, các commit của Mai Nguyễn Hào Hiệp (`haohiepqb2013@gmail.com`) hiển thị dưới 2 tên local/GitHub là `Hiep dep trai vai lin` và `Mai Nguyễn Hào Hiệp` nhưng thuộc cùng một tài khoản `haohiepqb2013-ai`.
